@@ -19,10 +19,10 @@ var BoeClient = (function () {
     sendMail: function () {}, now: function () { return Date.now(); }, stamp: stamp, schedule: function () {},
     token: function () { var b = crypto.getRandomValues(new Uint8Array(16)); return Array.prototype.map.call(b, function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''); }
   }) : null;
-  if (demo) setInterval(function () { eng.tick(); }, 1000);
+  if (demo) { var busy = false; setInterval(function () { if (busy) return; busy = true; eng.tick().finally(function () { busy = false; }); }, 1000); }
   function call(action, data, password) {
-    if (demo) return new Promise(function (ok) { ok(JSON.parse(JSON.stringify(eng.run(action, data, true)))); });
-    /* text/plain: vermeidet die CORS-Vorabfrage, die Apps Script nicht beantwortet */
+    if (demo) return eng.run(action, data, true).then(function (r) { return JSON.parse(JSON.stringify(r)); });
+    /* text/plain: spart die CORS-Vorabfrage */
     return fetch(url, {method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:action,data:data || {},password:password || ''})})
       .then(function (r) { return r.json(); }, function () { throw new Error('Keine Verbindung zum Server. Bitte versuchen Sie es erneut.'); })
       .then(function (r) { if (!r.ok) throw new Error(r.error); return r.data; });

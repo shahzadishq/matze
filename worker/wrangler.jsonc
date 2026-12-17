@@ -1,0 +1,16 @@
+{
+  // Backend für Formular, Dashboard und Terminbuchung.
+  // Geheimnisse im Cloudflare-Dashboard: RESEND_API_KEY, ADMIN_PASSWORD, TEST_EMAIL
+  "name": "matze-backend",
+  "main": "index.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "durable_objects": { "bindings": [{ "name": "CRM", "class_name": "Crm" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Crm"] }],
+  "vars": {
+    "ALLOWED_ORIGIN": "https://shahzadishq.github.io",
+    // Nach der Domain-Freigabe in Resend z. B. "angebot@mail.example.de"
+    "MAIL_FROM": "onboarding@resend.dev"
+  },
+  "observability": { "enabled": true }
+}
