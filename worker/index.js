@@ -22,8 +22,12 @@ export default {
       if (!q || typeof q !== 'object') throw 0;
     } catch { return out({ ok: false, error: 'Ungültige Anfrage.' }, 400); }
     const ns = env.LOCAL ? env.CRM : env.CRM.jurisdiction('eu');
-    const r = await ns.get(ns.idFromName('main')).handle(String(q.action), q.data && typeof q.data === 'object' ? q.data : {}, String(q.password || ''), req.headers.get('CF-Connecting-IP') || '');
-    return out(r);
+    try {
+      return out(await ns.get(ns.idFromName('main')).handle(String(q.action), q.data && typeof q.data === 'object' ? q.data : {}, String(q.password || ''), req.headers.get('CF-Connecting-IP') || ''));
+    } catch (e) { // z. B. Neustart der Datenbank während einer Bereitstellung
+      console.error('CRM', e);
+      return out({ ok: false, error: 'Der Server ist gerade nicht erreichbar. Bitte versuchen Sie es in einer Minute erneut.' }, 503);
+    }
   }
 };
 
