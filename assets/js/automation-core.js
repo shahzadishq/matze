@@ -130,10 +130,14 @@ var BoeAuto = (function () {
   var EYEBROW = {thanks:'Anfrage eingegangen',quote:'Kostenschätzung',booking:'Termin gebucht'};
   var FONT = 'font-family:Arial,Helvetica,sans-serif;', TAB = '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"';
   function button(url, label, dark) { return '<a href="' + esc(url) + '" style="display:inline-block;margin:0 10px 10px 0;padding:15px 30px;background:' + (dark ? '#16181a' : '#fdb301') + ';border-radius:999px;' + FONT + 'font-size:16px;line-height:20px;font-weight:bold;color:' + (dark ? '#ffffff' : '#16181a') + ';text-decoration:none">' + esc(label) + '</a>'; }
+  /* Eigene Links mit fester Farbe: Gmail und Apple Mail färben erkannte Telefonnummern und Adressen sonst blau */
+  function link(href, text, color, line) { return '<a href="' + esc(href) + '" style="color:' + color + ' !important;text-decoration:' + (line ? 'underline' : 'none') + '"><span style="color:' + color + '">' + (/^tel:/.test(href) ? esc(text).replace(/ /g, '&nbsp;') : esc(text)) + '</span></a>'; }
+  function tel(n) { return 'tel:' + String(n).replace(/[^\d+]/g, ''); }
+  function maps(q) { return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q); }
   function rows(list) {
     return TAB + ' style="margin:4px 0 26px;border-collapse:collapse">' + list.map(function (x, i) {
       var b = (i ? '' : 'border-top:1px dotted #b9b3a7;') + 'border-bottom:1px dotted #b9b3a7;';
-      return '<tr><td width="92" valign="top" style="' + b + 'padding:12px 12px 12px 0;' + FONT + 'font-size:14px;line-height:22px;color:#6b7074">' + esc(x[0]) + '</td><td valign="top" style="' + b + 'padding:12px 0;' + FONT + 'font-size:16px;line-height:22px;font-weight:bold;color:#16181a;word-break:break-word">' + (x[2] ? '<a href="' + esc(x[2]) + '" style="color:#16181a;text-decoration:underline;text-decoration-color:#fdb301">' + esc(x[1]) + '</a>' : esc(x[1])) + '</td></tr>';
+      return '<tr><td width="92" valign="top" style="' + b + 'padding:12px 12px 12px 0;' + FONT + 'font-size:14px;line-height:22px;color:#6b7074">' + esc(x[0]) + '</td><td valign="top" style="' + b + 'padding:12px 0;' + FONT + 'font-size:16px;line-height:22px;font-weight:bold;color:#16181a;word-break:break-word">' + (x[2] ? '<a href="' + esc(x[2]) + '" style="color:#16181a !important;text-decoration:underline;text-decoration-color:#fdb301"><span style="color:#16181a">' + esc(x[1]) + '</span></a>' : esc(x[1])) + '</td></tr>';
     }).join('') + '</table>';
   }
   function inline(t, big) {
@@ -159,7 +163,7 @@ var BoeAuto = (function () {
   /* m: eyebrow, title, at (Zeitstempel), pre (Vorschautext) */
   function shell(inner, s, logoSrc, m, footRight) {
     var c = s.company, at = m.at ? dateDe(m.at).split(', ') : [];
-    return '<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>' + esc(m.title || c.name) + '</title></head><body style="margin:0;padding:0;background:#e9e5dd">' +
+    return '<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="format-detection" content="telephone=no,date=no,address=no,email=no"><title>' + esc(m.title || c.name) + '</title><style>a[x-apple-data-detectors]{color:inherit !important;text-decoration:none !important}.ft a,.ft a span{color:#d9d4ca !important;text-decoration:none !important}</style></head><body style="margin:0;padding:0;background:#e9e5dd">' +
       (m.pre ? '<div style="display:none;max-height:0;overflow:hidden;font-size:1px;line-height:1px;color:#e9e5dd">' + esc(m.pre) + '</div>' : '') +
       TAB + ' style="background:#e9e5dd"><tr><td align="center" style="padding:28px 12px">' +
       TAB + ' style="max-width:620px;background:#ffffff"><tr><td height="6" style="height:6px;line-height:6px;font-size:1px;background:#fdb301">&nbsp;</td></tr>' +
@@ -168,12 +172,14 @@ var BoeAuto = (function () {
       '<tr><td style="padding:28px 32px 14px">' +
       (m.eyebrow ? '<p style="margin:0 0 10px;' + FONT + 'font-size:13px;line-height:18px;font-weight:bold;letter-spacing:2px;text-transform:uppercase;color:#8a5f00">' + esc(m.eyebrow) + '</p>' : '') +
       (m.title ? '<h1 style="margin:0 0 22px;' + FONT + 'font-size:29px;line-height:36px;font-weight:bold;font-style:italic;color:#16181a">' + esc(m.title) + '</h1>' : '') + inner + '</td></tr>' +
-      '<tr><td style="background:#16181a;padding:24px 32px">' + TAB + '><tr><td valign="top" style="' + FONT + 'font-size:13px;line-height:21px;color:#d9d4ca"><strong style="color:#ffffff">' + esc(c.name) + '</strong><br>' + esc(c.street) + '<br>' + esc(c.city) + '</td><td align="right" valign="top" style="' + FONT + 'font-size:13px;line-height:21px;color:#d9d4ca">' + footRight + '</td></tr></table></td></tr></table></td></tr></table></body></html>';
+      '<tr><td class="ft" style="background:#16181a;padding:24px 32px">' + TAB + '><tr><td valign="top" style="' + FONT + 'font-size:13px;line-height:21px;color:#d9d4ca"><strong style="color:#ffffff">' + esc(c.name) + '</strong><br>' + link(maps(c.street + ', ' + c.city), c.street, '#d9d4ca') + '<br>' + link(maps(c.street + ', ' + c.city), c.city, '#d9d4ca') + '</td><td align="right" valign="top" style="' + FONT + 'font-size:13px;line-height:21px;color:#d9d4ca">' + footRight + '</td></tr></table></td></tr></table></td></tr></table></body></html>';
   }
   function mailHtml(text, s, url, logoSrc, m) {
-    m = m || {}; var c = s.company, pre = unmark(text).split(/\n{2,}/)[1] || '', st = 'color:#d9d4ca;text-decoration:none';
-    return shell(bodyHtml(text, button(url, 'Termin buchen')), s, logoSrc, {eyebrow:EYEBROW[m.type],title:m.title,at:m.at,pre:pre.replace(/\n/g, ' ')},
-      'Telefon&nbsp;' + esc(c.tel).replace(/ /g, '&nbsp;') + '<br>Mobil&nbsp;' + esc(c.mobil).replace(/ /g, '&nbsp;') + '<br><a href="' + esc(s.siteUrl) + 'impressum.html" style="' + st + '">Impressum</a> | <a href="' + esc(s.siteUrl) + 'datenschutz.html" style="' + st + '">Datenschutz</a>');
+    m = m || {}; var c = s.company, pre = unmark(text).split(/\n{2,}/)[1] || '', F = '#d9d4ca';
+    var body = bodyHtml(text, button(url, 'Termin buchen'));
+    [c.tel, c.mobil].forEach(function (n) { if (n) body = body.split(esc(n)).join(link(tel(n), n, '#16181a', true)); });
+    return shell(body, s, logoSrc, {eyebrow:EYEBROW[m.type],title:m.title,at:m.at,pre:pre.replace(/\n/g, ' ')},
+      link(tel(c.tel), 'Telefon ' + c.tel, F) + '<br>' + link(tel(c.mobil), 'Mobil ' + c.mobil, F) + '<br>' + link(s.siteUrl + 'impressum.html', 'Impressum', F) + ' | ' + link(s.siteUrl + 'datenschutz.html', 'Datenschutz', F));
   }
   /* Interne Benachrichtigung an den Betrieb */
   function adminHtml(lead, s, kind, logoSrc, at, base) {
