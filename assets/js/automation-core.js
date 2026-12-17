@@ -13,7 +13,7 @@ var BoeAuto = (function () {
   function defaults() {
     return {
       counter: 0,
-      siteUrl: 'https://shahzadishq.github.io/Bollinger/',
+      siteUrl: 'https://shahzadishq.github.io/matze/',
       company: {name:'Abbruch Böllinger',street:'Im Schlangengarten 40',city:'76877 Offenbach an der Queich',tel:'06348 9848744',mobil:'0176 65357084'},
       mail: {testMode:true,testEmail:'test@example.com',ownerEmail:'test@example.com'},
       auto: {autoQuote:true,delayMin:2,spread:15,vat:19,validDays:30},
