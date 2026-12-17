@@ -10,6 +10,7 @@
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Crm"] }],
   "vars": {
     "ALLOWED_ORIGIN": "https://shahzadishq.github.io",
+    "LOGO_URL": "https://shahzadishq.github.io/matze/assets/images/logo-email.jpg",
     // Nach der Domain-Freigabe in Resend z. B. "angebot@mail.example.de"
     "MAIL_FROM": "onboarding@resend.dev"
   },

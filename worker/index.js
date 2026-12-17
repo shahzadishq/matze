@@ -114,7 +114,7 @@ export class Crm extends DurableObject {
   async send(m) {
     if (!this.env.RESEND_API_KEY) throw new Error('RESEND_API_KEY fehlt.');
     const body = { from: `${m.name.replace(/[<>",\r\n]/g, ' ')} <${this.env.MAIL_FROM}>`, to: [m.to], subject: m.subject, text: m.text, reply_to: m.replyTo, attachments: [] };
-    if (m.html) { body.html = m.html('cid:logo'); body.attachments.push({ filename: 'logo.jpg', content: A.LOGO.b64, content_type: 'image/jpeg', content_id: 'logo' }); }
+    if (m.html) body.html = m.html(this.env.LOGO_URL);
     if (m.pdf) body.attachments.push({ filename: m.pdf.name, content: btoa(m.pdf.data), content_type: 'application/pdf' });
     const key = crypto.randomUUID(), json = JSON.stringify(body);
     for (let n = 0; ; n++) {
