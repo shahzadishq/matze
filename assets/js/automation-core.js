@@ -29,15 +29,24 @@ var BoeAuto = (function () {
       factors: {haus:100,wohnung:105,gewerbe:90,nebengebaeude:85,sonstiges:100},
       setup: 350,
       asap: 10,
+      tplV: 2,
       templates: {
-        thanks: {subject:'Vielen Dank für Ihre Anfrage, {{name}}',
-          body:'Guten Tag {{name}},\n\nvielen Dank für Ihre Anfrage bei Abbruch Böllinger. Ihre Angaben sind bei uns eingegangen:\n\n{{projekt}}\n\nSo geht es weiter:\n1. In den nächsten 5 Minuten erhalten Sie eine erste Kostenschätzung als PDF per E-Mail.\n2. Innerhalb von 24 Stunden melden wir uns persönlich bei Ihnen.\n\nSie möchten nicht warten? Dann buchen Sie direkt einen Termin:\n\n{{termin_button}}\n\nOder rufen Sie uns an: {{telefon}}\n\nMit freundlichen Grüßen\nMarkus & Joshua Böllinger'},
-        quote: {subject:'Ihre Kostenschätzung {{nummer}} – {{leistung}}',
-          body:'Guten Tag {{name}},\n\nwie angekündigt erhalten Sie im Anhang Ihre Kostenschätzung als PDF.\n\n{{leistung}}, ca. {{flaeche}} m² in {{ort}}:\nvoraussichtlich {{preis_von}} bis {{preis_bis}} inkl. MwSt.\n\nDie Schätzung beruht auf Ihren Angaben und ist unverbindlich. Den genauen Preis nennen wir Ihnen nach einer Besichtigung vor Ort.\n\n{{termin_button}}\n\nUnabhängig davon meldet sich innerhalb von 24 Stunden ein Ansprechpartner bei Ihnen und klärt die Details.\n\nMit freundlichen Grüßen\nMarkus & Joshua Böllinger'},
-        booking: {subject:'Ihr Termin am {{termin}}',
-          body:'Guten Tag {{name}},\n\nIhr Besichtigungstermin ist eingetragen:\n\n{{termin}} Uhr\n{{ort}}\n\nFalls etwas dazwischenkommt, rufen Sie uns bitte kurz an: {{telefon}}\n\nMit freundlichen Grüßen\nMarkus & Joshua Böllinger'}
+        thanks: {subject:'Vielen Dank für Ihre Anfrage, {{name}}',title:'Vielen Dank für Ihre Anfrage.',
+          body:'Guten Tag **{{name}}**,\n\nvielen Dank für Ihre Anfrage bei **Abbruch Böllinger**. Ihre Angaben sind bei uns eingegangen:\n\n{{projekt}}\n\n**So geht es weiter:**\n1. In den nächsten **5 Minuten** erhalten Sie eine erste Kostenschätzung als PDF per E-Mail.\n2. Innerhalb von **24 Stunden** melden wir uns persönlich bei Ihnen.\n\n*Sie möchten nicht warten?* Dann buchen Sie direkt einen Termin:\n\n{{termin_button}}\n\nOder rufen Sie uns an: **{{telefon}}**\n\nMit freundlichen Grüßen\n**Markus & Joshua Böllinger**'},
+        quote: {subject:'Ihre Kostenschätzung {{nummer}} – {{leistung}}',title:'Ihre Kostenschätzung ist da.',
+          body:'Guten Tag **{{name}}**,\n\nwie angekündigt erhalten Sie im Anhang Ihre **Kostenschätzung als PDF**.\n\n> {{leistung}}, ca. {{flaeche}} m² in {{ort}}:\n> voraussichtlich **{{preis_von}} bis {{preis_bis}}** inkl. MwSt.\n\n*Die Schätzung beruht auf Ihren Angaben und ist unverbindlich. Den genauen Preis nennen wir Ihnen nach einer Besichtigung vor Ort.*\n\n{{termin_button}}\n\nUnabhängig davon meldet sich innerhalb von **24 Stunden** ein Ansprechpartner bei Ihnen und klärt die Details.\n\nMit freundlichen Grüßen\n**Markus & Joshua Böllinger**'},
+        booking: {subject:'Ihr Termin am {{termin}}',title:'Ihr Termin ist eingetragen.',
+          body:'Guten Tag **{{name}}**,\n\nIhr Besichtigungstermin ist eingetragen:\n\n> **{{termin}} Uhr**\n> {{ort}}\n\n*Falls etwas dazwischenkommt, rufen Sie uns bitte kurz an:* **{{telefon}}**\n\nMit freundlichen Grüßen\n**Markus & Joshua Böllinger**'}
       }
     };
+  }
+  /* Auszeichnung entfernen: **fett**, *kursiv*, "> " Kasten */
+  function unmark(t) { return String(t).replace(/^> ?/gm, '').replace(/\*\*([^*\n]+)\*\*/g, '$1').replace(/\*([^*\n]+)\*/g, '$1'); }
+  /* Gespeicherte, nie bearbeitete Standardtexte auf die gestaltete Fassung heben */
+  function settings(raw) {
+    var def = defaults(), o = merge(def, raw);
+    if (raw && raw.templates && !raw.tplV) Object.keys(def.templates).forEach(function (k) { if (o.templates[k].body === unmark(def.templates[k].body)) o.templates[k].body = def.templates[k].body; });
+    return o;
   }
   /* Nur bekannte Felder übernehmen, Typ der Standardwerte behalten */
   function merge(def, inp) {
@@ -108,30 +117,78 @@ var BoeAuto = (function () {
   function labels(lead, s) { return {leistung:s.prices[lead.leistung].label,objekt:OBJEKT[lead.objekt],zeitraum:ZEITRAUM[lead.zeitraum]}; }
   function fill(tpl, lead, s) {
     var l = labels(lead, s), t = lead.quote ? totals(lead.quote) : {from:0,to:0};
-    var v = {name:lead.name,leistung:l.leistung,objekt:l.objekt,zeitraum:l.zeitraum,flaeche:num(lead.flaeche, 0),ort:lead.ort,telefon:s.company.tel,
+    var own = function (x) { return String(x).replace(/\*/g, ''); };
+    var v = {name:own(lead.name),leistung:l.leistung,objekt:l.objekt,zeitraum:l.zeitraum,flaeche:num(lead.flaeche, 0),ort:own(lead.ort),telefon:s.company.tel,
       nummer:lead.quote ? lead.quote.nr : '',preis_von:eur(t.from, 0),preis_bis:eur(t.to, 0),termin:dateDe(lead.termin),
-      projekt:'Leistung: ' + l.leistung + '\nObjekt: ' + l.objekt + '\nFläche: ca. ' + num(lead.flaeche, 0) + ' m²\nStart: ' + l.zeitraum + '\nOrt: ' + lead.ort};
+      projekt:'Leistung: ' + l.leistung + '\nObjekt: ' + l.objekt + '\nFläche: ca. ' + num(lead.flaeche, 0) + ' m²\nStart: ' + l.zeitraum + '\nOrt: ' + own(lead.ort)};
     return String(tpl).replace(/\{\{\s*([a-z_]+)\s*\}\}/g, function (m, k) { return has(v, k) ? v[k] : m; });
   }
   function compose(type, lead, s) {
     var t = s.templates[type];
-    return {subject:line(fill(t.subject, lead, s), 200),text:fill(t.body, lead, s)};
+    return {subject:line(fill(t.subject, lead, s), 200),title:line(fill(t.title, lead, s), 200),text:fill(t.body, lead, s)};
   }
-  function mailHtml(text, s, url, logoSrc) {
-    var c = s.company, btn = '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:4px 0 22px"><tr><td style="background:#fdb301;border-radius:999px"><a href="' + esc(url) + '" style="display:inline-block;padding:14px 28px;font-family:Arial,sans-serif;font-size:16px;font-weight:bold;color:#16181a;text-decoration:none">Termin buchen</a></td></tr></table>';
-    var body = String(text).split(/\n{2,}/).map(function (p) {
-      if (/^\s*\{\{\s*termin_button\s*\}\}\s*$/.test(p)) return btn;
-      return '<p style="margin:0 0 18px">' + esc(p).replace(/\{\{\s*termin_button\s*\}\}/g, btn).replace(/\n/g, '<br>') + '</p>';
+  var EYEBROW = {thanks:'Anfrage eingegangen',quote:'Kostenschätzung',booking:'Termin gebucht'};
+  var FONT = 'font-family:Arial,Helvetica,sans-serif;', TAB = '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"';
+  function button(url, label, dark) { return '<a href="' + esc(url) + '" style="display:inline-block;margin:0 10px 10px 0;padding:15px 30px;background:' + (dark ? '#16181a' : '#fdb301') + ';border-radius:999px;' + FONT + 'font-size:16px;line-height:20px;font-weight:bold;color:' + (dark ? '#ffffff' : '#16181a') + ';text-decoration:none">' + esc(label) + '</a>'; }
+  function rows(list) {
+    return TAB + ' style="margin:4px 0 26px;border-collapse:collapse">' + list.map(function (x, i) {
+      var b = (i ? '' : 'border-top:1px dotted #b9b3a7;') + 'border-bottom:1px dotted #b9b3a7;';
+      return '<tr><td width="92" valign="top" style="' + b + 'padding:12px 12px 12px 0;' + FONT + 'font-size:14px;line-height:22px;color:#6b7074">' + esc(x[0]) + '</td><td valign="top" style="' + b + 'padding:12px 0;' + FONT + 'font-size:16px;line-height:22px;font-weight:bold;color:#16181a;word-break:break-word">' + (x[2] ? '<a href="' + esc(x[2]) + '" style="color:#16181a;text-decoration:underline;text-decoration-color:#fdb301">' + esc(x[1]) + '</a>' : esc(x[1])) + '</td></tr>';
+    }).join('') + '</table>';
+  }
+  function inline(t, big) {
+    return esc(t).replace(/\*\*([^*\n]+)\*\*/g, '<strong style="color:#16181a' + (big ? ';display:block;font-size:24px;line-height:32px' : '') + '">$1</strong>').replace(/\*([^*\n]+)\*/g, '<em>$1</em>');
+  }
+  /* Text mit einfacher Auszeichnung in E-Mail-HTML umsetzen */
+  function bodyHtml(text, btn) {
+    var LABEL = /^([^:\d*>]{2,28}): (\S.*)$/, NUM = /^(\d{1,2})\. (.+)$/, kind = function (l) { return /^> ?/.test(l) ? 'box' : NUM.test(l) ? 'num' : LABEL.test(l) ? 'row' : 'txt'; };
+    return String(text).split(/\n{2,}/).map(function (p) {
+      var groups = [];
+      p.split('\n').forEach(function (l) { var k = kind(l), g = groups[groups.length - 1]; if (g && g.k === k) g.l.push(l); else groups.push({k:k,l:[l]}); });
+      groups.forEach(function (g) { if (g.k === 'row' && g.l.length < 2) g.k = 'txt'; });
+      return groups.map(function (g, i) {
+        if (g.k === 'row') return rows(g.l.map(function (l) { var m = LABEL.exec(l); return [m[1], m[2]]; }));
+        if (g.k === 'num') return TAB + ' style="margin:0 0 20px">' + g.l.map(function (l) { var m = NUM.exec(l); return '<tr><td width="42" valign="top" style="padding:6px 0"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td width="28" height="28" align="center" style="background:#fdb301;border-radius:14px;' + FONT + 'font-size:14px;line-height:28px;font-weight:bold;color:#16181a">' + m[1] + '</td></tr></table></td><td valign="top" style="padding:7px 0;' + FONT + 'font-size:16px;line-height:26px;color:#3c4144">' + inline(m[2]) + '</td></tr>'; }).join('') + '</table>';
+        if (g.k === 'box') return TAB + ' style="margin:4px 0 24px"><tr><td style="background:#f6f3ec;border-left:5px solid #fdb301;padding:18px 22px;' + FONT + 'font-size:16px;line-height:26px;color:#3c4144">' + g.l.map(function (l) { return inline(l.replace(/^> ?/, ''), true); }).join('<br>').replace(/<\/strong><br>/g, '</strong>').replace(/(<br>)?(<strong)/g, '$1$2') + '</td></tr></table>';
+        var h = g.l.map(function (l) { return inline(l); }).join('<br>');
+        if (/^\{\{\s*termin_button\s*\}\}$/.test(g.l.join('').trim())) return '<div style="margin:4px 0 16px">' + btn + '</div>';
+        return '<p style="margin:0 0 ' + (i < groups.length - 1 ? 8 : 20) + 'px;' + FONT + 'font-size:16px;line-height:26px;color:#3c4144">' + h.replace(/\{\{\s*termin_button\s*\}\}/g, btn) + '</p>';
+      }).join('');
     }).join('');
-    return '<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"></head><body style="margin:0;background:#efece6">' +
-      '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#efece6"><tr><td align="center" style="padding:24px 12px">' +
-      '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff">' +
-      '<tr><td style="padding:24px 32px 18px;border-bottom:5px solid #fdb301"><img src="' + esc(logoSrc) + '" width="150" alt="' + esc(c.name) + '" style="display:block;border:0"></td></tr>' +
-      '<tr><td style="padding:30px 32px 14px;font-family:Arial,sans-serif;font-size:16px;line-height:1.6;color:#16181a">' + body + '</td></tr>' +
-      '<tr><td style="padding:20px 32px;background:#16181a;font-family:Arial,sans-serif;font-size:13px;line-height:1.6;color:#d9d4ca">' + esc(c.name) + ', ' + esc(c.street) + ', ' + esc(c.city) + '<br>Telefon ' + esc(c.tel) + ', Mobil ' + esc(c.mobil) + '</td></tr>' +
-      '</table></td></tr></table></body></html>';
   }
-  function plain(text, url) { return String(text).replace(/\{\{\s*termin_button\s*\}\}/g, 'Termin buchen: ' + url); }
+  /* m: eyebrow, title, at (Zeitstempel), pre (Vorschautext) */
+  function shell(inner, s, logoSrc, m, footRight) {
+    var c = s.company, at = m.at ? dateDe(m.at).split(', ') : [];
+    return '<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>' + esc(m.title || c.name) + '</title></head><body style="margin:0;padding:0;background:#e9e5dd">' +
+      (m.pre ? '<div style="display:none;max-height:0;overflow:hidden;font-size:1px;line-height:1px;color:#e9e5dd">' + esc(m.pre) + '</div>' : '') +
+      TAB + ' style="background:#e9e5dd"><tr><td align="center" style="padding:28px 12px">' +
+      TAB + ' style="max-width:620px;background:#ffffff"><tr><td height="6" style="height:6px;line-height:6px;font-size:1px;background:#fdb301">&nbsp;</td></tr>' +
+      '<tr><td style="padding:26px 32px 0">' + TAB + '><tr><td valign="middle"><img src="' + esc(logoSrc) + '" width="132" alt="' + esc(c.name) + '" style="display:block;border:0;' + FONT + 'font-size:18px;font-weight:bold;color:#16181a"></td><td align="right" valign="middle" style="' + FONT + 'font-size:13px;line-height:20px;color:#6b7074">' + esc(at[0] || '') + (at[1] ? '<br>' + esc(at[1]) + ' Uhr' : '') + '</td></tr></table></td></tr>' +
+      '<tr><td style="padding:20px 32px 0"><div style="height:1px;line-height:1px;font-size:1px;background:#e0dbd0">&nbsp;</div></td></tr>' +
+      '<tr><td style="padding:28px 32px 14px">' +
+      (m.eyebrow ? '<p style="margin:0 0 10px;' + FONT + 'font-size:13px;line-height:18px;font-weight:bold;letter-spacing:2px;text-transform:uppercase;color:#8a5f00">' + esc(m.eyebrow) + '</p>' : '') +
+      (m.title ? '<h1 style="margin:0 0 22px;' + FONT + 'font-size:29px;line-height:36px;font-weight:bold;font-style:italic;color:#16181a">' + esc(m.title) + '</h1>' : '') + inner + '</td></tr>' +
+      '<tr><td style="background:#16181a;padding:24px 32px">' + TAB + '><tr><td valign="top" style="' + FONT + 'font-size:13px;line-height:21px;color:#d9d4ca"><strong style="color:#ffffff">' + esc(c.name) + '</strong><br>' + esc(c.street) + '<br>' + esc(c.city) + '</td><td align="right" valign="top" style="' + FONT + 'font-size:13px;line-height:21px;color:#d9d4ca">' + footRight + '</td></tr></table></td></tr></table></td></tr></table></body></html>';
+  }
+  function mailHtml(text, s, url, logoSrc, m) {
+    m = m || {}; var c = s.company, pre = unmark(text).split(/\n{2,}/)[1] || '', st = 'color:#d9d4ca;text-decoration:none';
+    return shell(bodyHtml(text, button(url, 'Termin buchen')), s, logoSrc, {eyebrow:EYEBROW[m.type],title:m.title,at:m.at,pre:pre.replace(/\n/g, ' ')},
+      'Telefon&nbsp;' + esc(c.tel).replace(/ /g, '&nbsp;') + '<br>Mobil&nbsp;' + esc(c.mobil).replace(/ /g, '&nbsp;') + '<br><a href="' + esc(s.siteUrl) + 'impressum.html" style="' + st + '">Impressum</a> | <a href="' + esc(s.siteUrl) + 'datenschutz.html" style="' + st + '">Datenschutz</a>');
+  }
+  /* Interne Benachrichtigung an den Betrieb */
+  function adminHtml(lead, s, kind, logoSrc, at, base) {
+    var l = labels(lead, s), t = totals(lead.quote), b = kind === 'booking', list = [['Name', lead.name], ['E-Mail', lead.email, 'mailto:' + lead.email]];
+    if (lead.telefon) list.push(['Telefon', lead.telefon, 'tel:' + lead.telefon.replace(/[^\d+]/g, '')]);
+    if (b) list.push(['Termin', dateDe(lead.termin) + ' Uhr']);
+    list.push(['Leistung', l.leistung], ['Objekt', l.objekt + ', ca. ' + num(lead.flaeche, 0) + ' m²'], ['Start', l.zeitraum], ['Ort', lead.ort, 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(lead.ort)], ['Schätzung', eur(t.from, 0) + ' bis ' + eur(t.to, 0)]);
+    var msg = lead.nachricht ? TAB + ' style="margin:0 0 26px"><tr><td width="44" valign="top" style="font-family:Georgia,serif;font-size:56px;line-height:52px;color:#fdb301">&#8220;</td><td valign="top" style="padding-top:6px;' + FONT + 'font-size:16px;line-height:27px;font-style:italic;color:#3c4144;word-break:break-word">' + esc(lead.nachricht).replace(/\n/g, '<br>') + '</td></tr></table>' : '';
+    var intro = b ? 'Der Termin wurde über die Website gebucht und ist im Dashboard eingetragen.' : 'Diese Anfrage kam über das Formular auf der Website.' + (lead.quoteDue ? ' Die Kostenschätzung ' + lead.quote.nr + ' geht gleich <strong>automatisch</strong> an den Kunden.' : ' Die Kostenschätzung ' + lead.quote.nr + ' wartet im Dashboard auf Ihre <strong>Freigabe</strong>.');
+    var inner = '<p style="margin:0 0 20px;' + FONT + 'font-size:16px;line-height:26px;color:#3c4144">' + intro + '</p>' + rows(list) + msg +
+      '<div style="margin:0 0 4px">' + button('mailto:' + lead.email + '?subject=' + encodeURIComponent('Ihre Anfrage bei ' + s.company.name), 'Antworten', true) + button((base || s.siteUrl) + 'dashboard.html#' + encodeURIComponent(lead.id), 'Im Dashboard öffnen') + '</div>' +
+      '<p style="margin:0 0 20px;' + FONT + 'font-size:14px;line-height:22px;font-style:italic;color:#6b7074">oder einfach auf diese E-Mail antworten</p>';
+    return shell(inner, s, logoSrc, {eyebrow:b ? 'Termin gebucht' : 'Neue Anfrage',title:lead.name + (b ? ' hat einen Termin gebucht.' : ' möchte eine Kostenschätzung.'),at:at,pre:l.leistung + ', ca. ' + num(lead.flaeche, 0) + ' m², ' + lead.ort}, 'Interne Benachrichtigung');
+  }
+  function plain(text, url) { return unmark(text).replace(/\{\{\s*termin_button\s*\}\}/g, 'Termin buchen: ' + url); }
 
   /* ---------- PDF (ohne Fremdbibliothek) ---------- */
   var CP = {'€':128,'‚':130,'„':132,'…':133,'‘':145,'’':146,'“':147,'”':148,'•':149,'–':150,'—':151,'™':153};
@@ -226,23 +283,23 @@ var BoeAuto = (function () {
   /* ---------- Ablauf ----------
      a (Adapter): loadSettings, saveSettings, leads, saveLead, deleteLead, sendMail, now, stamp, token, schedule, baseUrl */
   function engine(a) {
-    function S() { return merge(defaults(), a.loadSettings()); }
+    function S() { return settings(a.loadSettings()); }
     function get(id) { var r = a.leads().filter(function (l) { return l.id === id; })[0]; if (!r) throw new Error('Anfrage nicht gefunden.'); return r; }
     async function mail(type, lead, s, pdf) {
       var m = compose(type, lead, s), url = meetingUrl(lead, s, a.baseUrl), to = s.mail.testMode ? s.mail.testEmail : lead.email;
       if (s.mail.testMode && to.toLowerCase() !== lead.email.toLowerCase()) m.subject = '[TEST] ' + m.subject;
-      var log = {type:type,to:to,subject:m.subject,text:m.text,at:a.stamp(),ok:true};
+      var log = {type:type,to:to,subject:m.subject,title:m.title,text:m.text,at:a.stamp(),ok:true};
       try {
-        await a.sendMail({to:to,subject:m.subject,text:plain(m.text, url),html:function (logo) { return mailHtml(m.text, s, url, logo); },replyTo:s.mail.ownerEmail,name:s.company.name,
+        await a.sendMail({to:to,subject:m.subject,text:plain(m.text, url),html:function (logo) { return mailHtml(m.text, s, url, logo, log); },replyTo:s.mail.ownerEmail,name:s.company.name,
           pdf:pdf ? {name:pdfName(lead),data:quotePdf(lead, s, a.baseUrl)} : null});
         if (pdf) log.pdf = pdfName(lead);
       } catch (e) { log.ok = false; log.error = String(e && e.message || e).slice(0, 200); }
       lead.mails = (lead.mails || []).concat([log]).slice(-15);
       return log.ok;
     }
-    async function notify(lead, s, title) {
+    async function notify(lead, s, title, kind) {
       var l = labels(lead, s), txt = title + '\n\nName: ' + lead.name + '\nE-Mail: ' + lead.email + '\nTelefon: ' + (lead.telefon || 'nicht angegeben') + '\nLeistung: ' + l.leistung + '\nObjekt: ' + l.objekt + '\nFläche: ' + num(lead.flaeche, 0) + ' m²\nZeitraum: ' + l.zeitraum + '\nOrt: ' + lead.ort + (lead.termin ? '\nTermin: ' + dateDe(lead.termin) : '') + '\n\n' + lead.nachricht;
-      try { await a.sendMail({to:s.mail.ownerEmail,subject:line(title + ': ' + lead.name + ', ' + l.leistung, 200),text:txt,replyTo:lead.email,name:s.company.name}); } catch (e) {}
+      try { await a.sendMail({to:s.mail.ownerEmail,subject:line(title + ': ' + lead.name + ', ' + l.leistung, 200),text:txt,html:function (logo) { return adminHtml(lead, s, kind, logo, a.stamp(), a.baseUrl); },replyTo:lead.email,name:s.company.name}); } catch (e) {}
     }
     async function sendQuote(lead, s) {
       var ok = await mail('quote', lead, s, true);
@@ -278,7 +335,7 @@ var BoeAuto = (function () {
         lead.quoteDue = s.auto.autoQuote ? now + (a.delayMs || s.auto.delayMin * 60000) : 0;
         a.saveLead(lead);
         await mail('thanks', lead, s); a.saveLead(lead);
-        await notify(lead, s, 'Neue Anfrage');
+        await notify(lead, s, 'Neue Anfrage', 'new');
         if (lead.quoteDue) a.schedule(lead.quoteDue - now);
         return {ok:true,termin:meetingUrl(lead, s, a.baseUrl)};
       },
@@ -287,7 +344,7 @@ var BoeAuto = (function () {
         var l = pub(d), s = S(), want = String(d.slot);
         if (!slots(s).some(function (x) { return x.times.some(function (t) { return x.day + ' ' + t === want; }); })) throw new Error('Dieser Termin ist leider schon vergeben. Bitte wählen Sie einen anderen.');
         l.termin = want; if (l.status === 'neu' || l.status === 'angebot') l.status = 'termin';
-        a.saveLead(l); await mail('booking', l, s); a.saveLead(l); await notify(l, s, 'Termin gebucht');
+        a.saveLead(l); await mail('booking', l, s); a.saveLead(l); await notify(l, s, 'Termin gebucht', 'booking');
         return {ok:true,termin:want};
       }
     };
@@ -320,6 +377,6 @@ var BoeAuto = (function () {
       }
     };
   }
-  return {STATUS:STATUS,OBJEKT:OBJEKT,ZEITRAUM:ZEITRAUM,LOGO:LOGO,defaults:defaults,merge:merge,engine:engine,totals:totals,quotePdf:quotePdf,pdfName:pdfName,compose:compose,mailHtml:mailHtml,meetingUrl:meetingUrl,labels:labels,eur:eur,num:num,dateDe:dateDe,weekday:weekday,holiday:holiday,esc:esc,b64enc:b64enc,b64dec:b64dec,cleanQuote:cleanQuote,makeItems:makeItems};
+  return {STATUS:STATUS,OBJEKT:OBJEKT,ZEITRAUM:ZEITRAUM,LOGO:LOGO,defaults:defaults,merge:merge,engine:engine,totals:totals,quotePdf:quotePdf,pdfName:pdfName,compose:compose,mailHtml:mailHtml,adminHtml:adminHtml,settings:settings,unmark:unmark,meetingUrl:meetingUrl,labels:labels,eur:eur,num:num,dateDe:dateDe,weekday:weekday,holiday:holiday,esc:esc,b64enc:b64enc,b64dec:b64dec,cleanQuote:cleanQuote,makeItems:makeItems};
 })();
 globalThis.BoeAuto = BoeAuto;

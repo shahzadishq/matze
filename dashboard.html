@@ -79,16 +79,16 @@ dialog{border:0;border-radius:12px;padding:0;width:min(760px,94vw)}dialog::backd
 <main id="app"></main>
 <dialog id="dlg" aria-labelledby="dlg-t"><div class="h"><h3 id="dlg-t"></h3><button class="btn" id="dlg-x">Schließen</button></div><iframe id="dlg-f" title="Vorschau"></iframe></dialog>
 <div id="toast" role="status" hidden></div>
-<script src="assets/js/automation-config.js?v=202612171240"></script>
-<script src="assets/js/automation-core.js?v=202612171240"></script>
-<script src="assets/js/automation-client.js?v=202612171240"></script>
+<script src="assets/js/automation-config.js?v=202612171700"></script>
+<script src="assets/js/automation-core.js?v=202612171700"></script>
+<script src="assets/js/automation-client.js?v=202612171700"></script>
 <script>
 (function(){
 'use strict';
 var A=BoeAuto, C=BoeClient, e=A.esc, $=function(s,r){return (r||document).querySelector(s);}, $$=function(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s));};
 var S=null, L=[], view='leads', filter='alle', cur=null, dirty=false, tpl='thanks', pw='';
 try{ pw=sessionStorage.getItem('boe-pw')||''; }catch(x){}
-var app=$('#app'), LOGO='data:image/jpeg;base64,'+A.LOGO.b64, TPL={thanks:'1. Bestätigung',quote:'2. Kostenschätzung',booking:'3. Termin'};
+var app=$('#app'), LOGO='data:image/jpeg;base64,'+A.LOGO.b64, TPL={thanks:'1. Bestätigung',quote:'2. Kostenschätzung',booking:'3. Termin',admin:'Interne Benachrichtigung'};
 var toastT; function toast(m,bad){ var t=$('#toast'); t.textContent=m; t.className=bad?'bad':''; t.hidden=false; clearTimeout(toastT); toastT=setTimeout(function(){t.hidden=true;},bad?7000:3000); }
 function call(a,d,btn){ if(btn) btn.disabled=true; return C.call(a,d,pw).then(function(r){ if(btn) btn.disabled=false; return r; },function(x){ if(btn) btn.disabled=false; toast(x.message,true); throw x; }); }
 function quiet(){}
@@ -145,7 +145,7 @@ function drawDetail(){
 function drawLog(l){
   var u=$('#log'); if(!u) return;
   u.innerHTML=(l.quoteDue?'<li><span>Kostenschätzung wird automatisch gesendet<small>'+(C.demo?'In wenigen Sekunden (Demo)':'In den nächsten Minuten')+'</small></span></li>':'')+l.mails.map(function(m,i){ return '<li><span class="'+(m.ok?'':'bad')+'">'+e(m.subject)+'<small>'+(m.ok?(C.demo?'Demo, nicht versendet, ':'')+'an '+e(m.to)+', '+A.dateDe(m.at)+' Uhr':'Fehler: '+e(m.error))+'</small></span><button class="btn" data-i="'+i+'">Ansehen</button></li>'; }).reverse().join('');
-  $$('button',u).forEach(function(b){ b.onclick=function(){ var m=l.mails[+b.dataset.i]; show(m.subject,A.mailHtml(m.text,S,A.meetingUrl(l,S,C.demo?C.base:''),LOGO)); }; });
+  $$('button',u).forEach(function(b){ b.onclick=function(){ var m=l.mails[+b.dataset.i]; show(m.subject,A.mailHtml(m.text,S,A.meetingUrl(l,S,C.demo?C.base:''),LOGO,m)); }; });
 }
 function show(t,html){ $('#dlg-t').textContent=t; var f=$('#dlg-f'); f.removeAttribute('src'); f.setAttribute('sandbox','allow-popups allow-popups-to-escape-sandbox'); f.srcdoc=html.replace('<head>','<head><base target="_blank">'); $('#dlg').showModal(); }
 function openPdf(l){ var s=A.quotePdf(l,S,C.demo?C.base:''), b=new Uint8Array(s.length); for(var i=0;i<s.length;i++) b[i]=s.charCodeAt(i); var u=URL.createObjectURL(new Blob([b],{type:'application/pdf'})); var a=document.createElement('a'); a.href=u; a.target='_blank'; a.rel='noopener'; a.click(); setTimeout(function(){URL.revokeObjectURL(u);},60000); }
@@ -171,12 +171,26 @@ function vPrices(){
 }
 function sample(){ return L[0]||{id:'x',token:'x',name:'Max Mustermann',email:'max@example.com',leistung:'entkernung',objekt:'haus',zeitraum:'monate',flaeche:120,ort:'76829 Landau',termin:'',quote:{nr:'KS-2026-0001',date:'2026-12-17',valid:'2027-01-16',vat:S.auto.vat,spread:S.auto.spread,note:'',items:A.makeItems({leistung:'entkernung',objekt:'haus',flaeche:120},S)}}; }
 function vMails(){
-  var V=['name','leistung','objekt','flaeche','zeitraum','ort','projekt','nummer','preis_von','preis_bis','termin','telefon','termin_button'];
-  app.innerHTML='<div class="chips">'+Object.keys(TPL).map(function(k){return '<button class="chip" data-t="'+k+'" aria-pressed="'+(k===tpl)+'">'+TPL[k]+'</button>';}).join('')+'</div><div class="two"><div class="card"><label><span class="lab">Betreff</span>'+inp('templates.'+tpl+'.subject')+'</label><label style="display:block;margin-top:16px"><span class="lab">Text</span><textarea id="tb" rows="19" data-p="templates.'+tpl+'.body">'+e(S.templates[tpl].body)+'</textarea></label><span class="lab" style="margin-top:12px">Platzhalter einfügen</span><div class="vars">'+V.map(function(v){return '<button type="button">{{'+v+'}}</button>';}).join('')+'</div>'+OK+'</div><div><h3 id="ps" style="margin:0 0 10px"></h3><iframe id="pv" title="Vorschau der E-Mail" sandbox="" style="height:760px"></iframe></div></div>';
-  function prev(){ var s=collect(), l=Object.assign({},sample()); if(!l.termin) l.termin='2026-12-21 10:00'; var m=A.compose(tpl,l,s); $('#ps').textContent=m.subject; $('#pv').srcdoc=A.mailHtml(m.text,s,'#',LOGO); }
-  saver(); var old=app.oninput; app.oninput=function(x){ old(x); prev(); }; prev();
+  var V=['name','leistung','objekt','flaeche','zeitraum','ort','projekt','nummer','preis_von','preis_bis','termin','telefon','termin_button'], adm=tpl==='admin';
+  var left=adm?'<div class="card"><h2>Interne Benachrichtigung</h2><p>Diese E-Mail geht bei jeder neuen Anfrage und jeder Terminbuchung an <b>'+e(S.mail.ownerEmail)+'</b>. Der Inhalt kommt direkt aus der Anfrage. Wenn Sie darauf antworten, geht Ihre Antwort an den Kunden.</p></div>':
+  '<div class="card"><label><span class="lab">Betreff</span>'+inp('templates.'+tpl+'.subject')+'</label><label style="display:block;margin-top:16px"><span class="lab">Überschrift</span>'+inp('templates.'+tpl+'.title')+'</label><div class="top" style="margin:16px 0 5px;align-items:center"><label class="lab" for="tb" style="margin:0">Text</label><div class="vars" style="margin:0" id="fmt"><button type="button" data-w="**" title="Fett (Strg+B)"><b>Fett</b></button><button type="button" data-w="*" title="Kursiv (Strg+I)"><i>Kursiv</i></button><button type="button" data-w=">" title="Hervorgehobener Kasten">Kasten</button></div></div><textarea id="tb" rows="17" data-p="templates.'+tpl+'.body">'+e(S.templates[tpl].body)+'</textarea><span class="lab" style="margin-top:12px">Platzhalter einfügen</span><div class="vars" id="vars">'+V.map(function(v){return '<button type="button">{{'+v+'}}</button>';}).join('')+'</div>'+OK+'</div>';
+  app.innerHTML='<div class="chips">'+Object.keys(TPL).map(function(k){return '<button class="chip" data-t="'+k+'" aria-pressed="'+(k===tpl)+'">'+TPL[k]+'</button>';}).join('')+'</div><div class="two">'+left+'<div><h3 id="ps" style="margin:0 0 10px"></h3><iframe id="pv" title="Vorschau der E-Mail" sandbox="" style="height:820px"></iframe></div></div>';
+  function prev(){ var s=collect(), l=Object.assign({},sample()), at='2026-12-17 14:30';
+    if(adm){ l.quoteDue=s.auto.autoQuote?1:0; l.nachricht=l.nachricht||'Altbau von 1965, zwei Etagen. Böden und Innenwände sollen raus.'; $('#ps').textContent='Neue Anfrage: '+l.name; $('#pv').srcdoc=A.adminHtml(l,s,'new',LOGO,at,'#'); return; }
+    if(!l.termin) l.termin='2026-12-21 10:00'; var m=A.compose(tpl,l,s); $('#ps').textContent=m.subject; $('#pv').srcdoc=A.mailHtml(m.text,s,'#',LOGO,{type:tpl,title:m.title,at:at}); }
   $$('[data-t]').forEach(function(b){ b.onclick=function(){ if(!leave()) return; tpl=b.dataset.t; vMails(); }; });
-  $$('.vars button').forEach(function(b){ b.onclick=function(){ var t=$('#tb'); t.focus(); t.setRangeText(b.textContent,t.selectionStart,t.selectionEnd,'end'); dirty=true; prev(); }; });
+  if(adm){ app.oninput=null; prev(); return; }
+  saver(); var old=app.oninput; app.oninput=function(x){ old(x); prev(); }; prev();
+  var t=$('#tb'); function done(){ dirty=true; prev(); }
+  function wrap(w){ var a=t.selectionStart,b=t.selectionEnd,v=t.value; t.focus();
+    if(w==='>'){ a=v.lastIndexOf('\n',a-1)+1; var z=v.indexOf('\n',b); if(z<0) z=v.length; var ls=v.slice(a,z).split('\n'), on=ls.every(function(x){return /^> ?/.test(x);}); t.setRangeText(ls.map(function(x){return on?x.replace(/^> ?/,''):'> '+x;}).join('\n'),a,z,'select'); return done(); }
+    while(a<b&&/\s/.test(v[a])) a++; while(b>a&&/\s/.test(v[b-1])) b--;
+    var sel=v.slice(a,b), n=w.length; if(!sel){ toast('Bitte zuerst Text markieren'); return; }
+    var k=0; while(k<3&&v[a-1-k]==='*'&&v[b+k]==='*') k++; if(n===2?k>=2:k%2===1) t.setRangeText(sel,a-n,b+n,'select');
+    else { t.setRangeText(sel.split('\n').map(function(x){return x.trim()?w+x+w:x;}).join('\n'),a,b,'select'); if(sel.indexOf('\n')<0) t.setSelectionRange(a+n,b+n); } done(); }
+  $$('#fmt button').forEach(function(b){ b.onclick=function(){ wrap(b.dataset.w); }; });
+  t.onkeydown=function(x){ var k=x.key.toLowerCase(); if((x.ctrlKey||x.metaKey)&&(k==='b'||k==='i')){ x.preventDefault(); wrap(k==='b'?'**':'*'); } };
+  $$('#vars button').forEach(function(b){ b.onclick=function(){ t.focus(); t.setRangeText(b.textContent,t.selectionStart,t.selectionEnd,'end'); done(); }; });
 }
 function vSettings(){
   app.innerHTML='<div class="card"><h2>Einstellungen</h2><section class="sec"><h3>E-Mail</h3><div class="form">'+chk('mail.testMode','Testmodus','Alle Kunden-E-Mails gehen an die Test-Adresse.')+fld('mail.testEmail','Test-Adresse')+fld('mail.ownerEmail','Benachrichtigungen an','Antworten der Kunden kommen ebenfalls hier an.')+'</div></section>'+
@@ -192,7 +206,8 @@ addEventListener('beforeunload',function(x){ if(dirty) x.preventDefault(); });
 setInterval(function(){ if(!S||dirty||view!=='leads'||document.hidden||$('#dlg').open) return; var a=document.activeElement; if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;
   C.call('state',{},pw).then(function(r){ if(dirty) return; var n=r.leads.sort(function(a,b){return b.ts-a.ts;}); if(JSON.stringify(n)===JSON.stringify(L)) return; L=n; S=r.settings; if(cur&&!lead(cur)) cur=null; vLeads(); },quiet); },C.demo?2000:60000);
 function login(msg){ app.innerHTML='<form class="card" id="login"><h2>Anmelden</h2><label style="display:block;margin:16px 0"><span class="lab">Passwort</span><input type="password" id="pw" autocomplete="current-password" required></label><p id="lm" role="alert" style="color:var(--red)">'+e(msg||'')+'</p><button class="btn p" id="lb">Anmelden</button></form>'; $('#login').onsubmit=function(x){ x.preventDefault(); pw=$('#pw').value; $('#lb').disabled=true; start(); }; }
-function start(){ C.call('state',{},pw).then(function(r){ try{ sessionStorage.setItem('boe-pw',pw); }catch(x){} S=r.settings; L=r.leads.sort(function(a,b){return b.ts-a.ts;}); render(); },function(x){ login(x.message); }); }
+try{ cur=decodeURIComponent(location.hash.slice(1))||null; }catch(x){}
+function start(){ C.call('state',{},pw).then(function(r){ try{ sessionStorage.setItem('boe-pw',pw); }catch(x){} S=r.settings; L=r.leads.sort(function(a,b){return b.ts-a.ts;}); if(cur&&!lead(cur)) cur=null; render(); },function(x){ login(x.message); }); }
 if(C.demo||pw) start(); else login();
 })();
 </script>
