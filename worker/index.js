@@ -3,7 +3,7 @@ import { DurableObject } from 'cloudflare:workers';
 import '../assets/js/automation-core.js';
 
 const A = globalThis.BoeAuto;
-const ADMIN = new Set(['state', 'saveSettings', 'updateLead', 'sendQuote', 'deleteLead']);
+const ADMIN = new Set(['state', 'saveSettings', 'updateLead', 'sendQuote', 'deleteLead', 'createLead']);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export default {

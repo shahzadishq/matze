@@ -364,7 +364,27 @@ var BoeAuto = (function () {
         if (p.quote) l.quote = cleanQuote(p.quote, l.quote);
         a.saveLead(l); return {lead:l};
       },
-      sendQuote: async function (d) { var l = get(String(d.id)); if (!l.quote.items.length) throw new Error('Das Angebot hat keine Positionen.'); if (!await sendQuote(l, S())) throw new Error('Versand fehlgeschlagen: ' + l.mails[l.mails.length - 1].error); return {lead:l}; },
+      /* Anfrage von Hand anlegen (Telefon, WhatsApp …). Kunden-E-Mails nur auf Wunsch */
+      createLead: async function (d) {
+        var s = S(), Q = ['telefon','whatsapp','email','persoenlich','empfehlung','sonstiges'];
+        var lead = {name:line(d.name, 80),email:line(d.email, 120),telefon:line(d.telefon, 40),leistung:String(d.leistung),objekt:String(d.objekt),zeitraum:String(d.zeitraum),
+          flaeche:Math.round(parseFloat(String(d.flaeche).replace(',', '.'))),ort:line(d.ort, 100),nachricht:clean(d.nachricht, 2000),quelle:Q.indexOf(d.quelle) > -1 ? d.quelle : 'sonstiges'};
+        if (lead.name.length < 2) throw new Error('Bitte einen Namen eingeben.');
+        if (lead.email && !isMail(lead.email)) throw new Error('Die E-Mail-Adresse ist nicht gültig.');
+        if (!lead.email && !lead.telefon) throw new Error('Bitte Telefon oder E-Mail eingeben.');
+        if (!has(s.prices, lead.leistung) || !has(OBJEKT, lead.objekt) || !has(ZEITRAUM, lead.zeitraum)) throw new Error('Bitte Leistung, Objekt und Zeitraum wählen.');
+        if (!(lead.flaeche > 0 && lead.flaeche <= 1000000) || lead.ort.length < 3) throw new Error('Bitte Fläche und Ort prüfen.');
+        s.counter++; a.saveSettings(s);
+        var now = a.now(), st = a.stamp(), date = st.slice(0, 10), tell = d.informieren === true && !!lead.email;
+        lead.id = 'A' + s.counter + '-' + a.token().slice(0, 6); lead.token = a.token(); lead.ts = now; lead.created = st; lead.status = 'neu'; lead.notes = ''; lead.termin = ''; lead.mails = []; lead.manual = true;
+        lead.quote = {nr:'KS-' + date.slice(0, 4) + '-' + ('000' + s.counter).slice(-4),date:date,valid:addDays(date, s.auto.validDays),vat:s.auto.vat,spread:s.auto.spread,items:makeItems(lead, s),note:''};
+        lead.quoteDue = tell && s.auto.autoQuote ? now + (a.delayMs || s.auto.delayMin * 60000) : 0;
+        a.saveLead(lead);
+        if (tell) { await mail('thanks', lead, s); a.saveLead(lead); }
+        if (lead.quoteDue) a.schedule(lead.quoteDue - now);
+        return {lead:lead};
+      },
+      sendQuote: async function (d) { var l = get(String(d.id)); if (!l.email) throw new Error('Für diese Anfrage ist keine E-Mail-Adresse eingetragen.'); if (!l.quote.items.length) throw new Error('Das Angebot hat keine Positionen.'); if (!await sendQuote(l, S())) throw new Error('Versand fehlgeschlagen: ' + l.mails[l.mails.length - 1].error); return {lead:l}; },
       deleteLead: function (d) { a.deleteLead(get(String(d.id)).id); return {ok:true}; }
     };
     return {
@@ -383,6 +403,6 @@ var BoeAuto = (function () {
       }
     };
   }
-  return {STATUS:STATUS,OBJEKT:OBJEKT,ZEITRAUM:ZEITRAUM,LOGO:LOGO,defaults:defaults,merge:merge,engine:engine,totals:totals,quotePdf:quotePdf,pdfName:pdfName,compose:compose,mailHtml:mailHtml,adminHtml:adminHtml,settings:settings,unmark:unmark,meetingUrl:meetingUrl,labels:labels,eur:eur,num:num,dateDe:dateDe,weekday:weekday,holiday:holiday,esc:esc,b64enc:b64enc,b64dec:b64dec,cleanQuote:cleanQuote,makeItems:makeItems};
+  return {STATUS:STATUS,QUELLE:{telefon:'Telefon',whatsapp:'WhatsApp',email:'E-Mail',persoenlich:'Persönlich',empfehlung:'Empfehlung',sonstiges:'Sonstiges'},OBJEKT:OBJEKT,ZEITRAUM:ZEITRAUM,LOGO:LOGO,defaults:defaults,merge:merge,engine:engine,totals:totals,quotePdf:quotePdf,pdfName:pdfName,compose:compose,mailHtml:mailHtml,adminHtml:adminHtml,settings:settings,unmark:unmark,meetingUrl:meetingUrl,labels:labels,eur:eur,num:num,dateDe:dateDe,weekday:weekday,holiday:holiday,esc:esc,b64enc:b64enc,b64dec:b64dec,cleanQuote:cleanQuote,makeItems:makeItems};
 })();
 globalThis.BoeAuto = BoeAuto;

@@ -74,8 +74,11 @@ dialog{border:0;border-radius:12px;padding:0;width:min(760px,94vw)}dialog::backd
 .kopen b{display:block}.kopen span{display:block;color:var(--grey);font-size:.86rem}.kopen .pr{color:var(--ink);font-weight:600;margin-top:4px}
 .tag{display:inline-block;margin-top:6px;padding:2px 8px;border-radius:999px;background:#f1ecff;color:#5a3a8a;font-size:.78rem;font-weight:600}.tag.auto{background:#fff3d1;color:#7a5200}
 .kmove{display:block;width:calc(100% - 24px);margin:0 12px 12px;padding:5px 8px;font-size:.85rem;border-color:var(--line);color:var(--grey)}
-.single{grid-template-columns:1fr}.single .back{display:inline-flex;margin-bottom:12px}
+.single{grid-template-columns:1fr}
+#dlgNew{width:min(680px,94vw)}#dlgNew form{padding:0 20px 20px}#dlgNew .form{grid-template-columns:1fr 1fr;gap:14px}#dlgNew .full{grid-column:1/-1}#dlgNew .err{color:var(--red);font-weight:600;margin:12px 0 0}
+.tag.src{background:#e8f1ea;color:#1f6b3a}.single .back{display:inline-flex;margin-bottom:12px}
 @media(max-width:860px){
+ #dlgNew .form{grid-template-columns:1fr}
  .kpis{grid-template-columns:1fr 1fr}.tools,.search{width:100%}.search{flex:1;width:auto}.board{grid-template-columns:repeat(5,82vw);scroll-snap-type:x mandatory}.col{scroll-snap-align:start}
  header{padding:10px 16px 0;gap:0 16px}nav{order:3;width:100%;margin-inline:-8px}nav button{min-height:48px;padding:0 8px;font-size:.9rem}main{padding:16px}.note{padding:10px 16px}
  .split,.two{grid-template-columns:1fr}.split.open .list{display:none}.split:not(.open) #detail{display:none}.back{display:inline-flex;margin-bottom:12px}.card{padding:16px}
@@ -94,11 +97,12 @@ dialog{border:0;border-radius:12px;padding:0;width:min(760px,94vw)}dialog::backd
 </header>
 <div class="note" id="note" hidden></div>
 <main id="app"></main>
+<dialog id="dlgNew" aria-labelledby="dlgNew-t"><div class="h"><h3 id="dlgNew-t">Neue Anfrage von Hand</h3><button class="btn" type="button" id="dlgNew-x">Schließen</button></div><form id="fNew" novalidate></form></dialog>
 <dialog id="dlg" aria-labelledby="dlg-t"><div class="h"><h3 id="dlg-t"></h3><button class="btn" id="dlg-x">Schließen</button></div><iframe id="dlg-f" title="Vorschau"></iframe></dialog>
 <div id="toast" role="status" hidden></div>
-<script src="assets/js/automation-config.js?v=202612171710"></script>
-<script src="assets/js/automation-core.js?v=202612171710"></script>
-<script src="assets/js/automation-client.js?v=202612171710"></script>
+<script src="assets/js/automation-config.js?v=202612181620"></script>
+<script src="assets/js/automation-core.js?v=202612181620"></script>
+<script src="assets/js/automation-client.js?v=202612181620"></script>
 <script>
 (function(){
 'use strict';
@@ -122,11 +126,12 @@ function render(){ $('#nav').hidden=$('#refresh').hidden=false; $$('#nav button'
 
 /* ---- Anfragen ---- */
 function vLeads(){
-  if(!L.length){ app.innerHTML='<div class="card empty"><h2>Noch keine Anfragen</h2><p>Sobald jemand das Formular auf der Website absendet, erscheint die Anfrage hier.</p><a class="btn p" href="design2.html#kontakt">Formular öffnen</a>'+(C.demo?'<button class="btn" id="seed">Beispielanfragen laden</button>':'')+'</div>'; if(C.demo) $('#seed').onclick=seed; return; }
-  var head='<div class="lhead"><h1>Anfragen</h1><div class="tools">'+(cur?'':'<input type="search" class="search" id="q" placeholder="Suchen …" aria-label="Anfragen durchsuchen" value="'+e(query)+'">')+'<div class="seg" role="group" aria-label="Ansicht"><button data-m="board" aria-pressed="'+(mode==='board')+'">Board</button><button data-m="list" aria-pressed="'+(mode==='list')+'">Liste</button></div></div></div>'+kpis();
+  if(!L.length){ app.innerHTML='<div class="card empty"><h2>Noch keine Anfragen</h2><p>Sobald jemand das Formular auf der Website absendet, erscheint die Anfrage hier.</p><a class="btn p" href="design2.html#kontakt">Formular öffnen</a><button class="btn" id="newLead">+ Anfrage von Hand</button>'+(C.demo?'<button class="btn" id="seed">Beispielanfragen laden</button>':'')+'</div>'; $('#newLead').onclick=newLead; if(C.demo) $('#seed').onclick=seed; return; }
+  var head='<div class="lhead"><h1>Anfragen</h1><div class="tools">'+(cur?'':'<input type="search" class="search" id="q" placeholder="Suchen …" aria-label="Anfragen durchsuchen" value="'+e(query)+'">')+'<button class="btn p" id="newLead">+ Neue Anfrage</button><div class="seg" role="group" aria-label="Ansicht"><button data-m="board" aria-pressed="'+(mode==='board')+'">Board</button><button data-m="list" aria-pressed="'+(mode==='list')+'">Liste</button></div></div></div>'+kpis();
   if(mode==='board'&&!cur){ app.innerHTML=head+'<div class="board" id="board"></div>'; drawBoard(); }
   else if(mode==='board'){ app.innerHTML=head+'<div class="split open single" id="split"><div id="detail"></div></div>'; drawDetail(); }
   else { app.innerHTML=head+'<div class="chips" id="chips"></div><div class="split'+(cur?' open':'')+'" id="split"><div class="list" id="list"></div><div id="detail"></div></div>'; drawList(); drawDetail(); }
+  $('#newLead').onclick=newLead;
   var q=$('#q'); if(q) q.oninput=function(){ query=q.value; if(mode==='board') drawBoard(); else drawList(); };
   $$('.seg button').forEach(function(b){ b.onclick=function(){ if(b.dataset.m===mode) return; if(cur&&!leave()) return; mode=b.dataset.m; try{ localStorage.setItem('boe-view',mode); }catch(x){} if(mode==='board') cur=null; vLeads(); }; });
 }
@@ -145,7 +150,7 @@ function drawBoard(){
     return '<section class="col" data-s="'+st[0]+'" aria-label="'+e(st[1])+'"><h2><span class="st '+st[0]+'">'+e(st[1])+' ('+ls.length+')</span><small>'+(ls.length?A.eur(tot,0):'')+'</small></h2>'+(ls.length?ls.map(function(l){
       var t=A.totals(l.quote), b=A.labels(l,S);
       return '<article class="kcard" draggable="true" data-id="'+e(l.id)+'"><button class="kopen"><b>'+e(l.name)+'</b><span>'+e(b.leistung)+', '+A.num(l.flaeche,0)+'&nbsp;m²</span><span>'+e(l.ort)+'</span><span class="pr">'+A.eur(t.from,0)+' – '+A.eur(t.to,0)+'</span>'+
-        (l.termin?'<span class="tag">Termin '+A.dateDe(l.termin)+'</span>':'')+(l.quoteDue?'<span class="tag auto">Angebot wird gesendet</span>':'')+'</button>'+
+        (l.manual?'<span class="tag src">'+e(A.QUELLE[l.quelle]||'Von Hand')+'</span> ':'')+(l.termin?'<span class="tag">Termin '+A.dateDe(l.termin)+'</span>':'')+(l.quoteDue?'<span class="tag auto">Angebot wird gesendet</span>':'')+'</button>'+
         '<select class="kmove" aria-label="Status von '+e(l.name)+' ändern">'+A.STATUS.map(function(x){ return '<option value="'+x[0]+'"'+(x[0]===l.status?' selected':'')+'>'+(x[0]===l.status?'Verschieben nach …':e(x[1]))+'</option>'; }).join('')+'</select></article>';
     }).join(''):'<div class="empty">'+(query.trim()?'Keine Treffer':'Hierher ziehen')+'</div>')+'</section>';
   }).join('');
@@ -177,8 +182,8 @@ function itemRow(i){ return '<tr><td><input class="t" aria-label="Position" valu
 function drawDetail(){
   var d=$('#detail'), l=cur&&lead(cur); dirty=false;
   if(!l){ d.innerHTML='<div class="card empty">Wählen Sie links eine Anfrage aus.</div>'; return; }
-  var b=A.labels(l,S), facts=[['Leistung',b.leistung],['Objekt',b.objekt],['Fläche',A.num(l.flaeche,0)+' m²'],['Gewünschter Start',b.zeitraum],['Ort',l.ort],['Eingang',A.dateDe(l.created)+' Uhr']]; if(l.termin) facts.push(['Besichtigung',A.dateDe(l.termin)+' Uhr']);
-  d.innerHTML='<button class="btn back" id="back">'+(mode==='board'?'Zurück zum Board':'Zurück zur Liste')+'</button><div class="card"><div class="top"><div><h2>'+e(l.name)+'</h2><a href="mailto:'+e(l.email)+'">'+e(l.email)+'</a>'+(l.telefon?' · <a href="tel:'+e(l.telefon.replace(/[^\d+]/g,''))+'">'+e(l.telefon)+'</a>':'')+'</div><select id="st" aria-label="Status">'+A.STATUS.map(function(s){return '<option value="'+s[0]+'"'+(s[0]===l.status?' selected':'')+'>'+e(s[1])+'</option>';}).join('')+'</select></div>'+
+  var b=A.labels(l,S), facts=[['Leistung',b.leistung],['Objekt',b.objekt],['Fläche',A.num(l.flaeche,0)+' m²'],['Gewünschter Start',b.zeitraum],['Ort',l.ort],['Eingang',A.dateDe(l.created)+' Uhr']]; if(l.termin) facts.push(['Besichtigung',A.dateDe(l.termin)+' Uhr']); if(l.manual) facts.push(['Quelle',(A.QUELLE[l.quelle]||'Von Hand')+', von Hand angelegt']);
+  d.innerHTML='<button class="btn back" id="back">'+(mode==='board'?'Zurück zum Board':'Zurück zur Liste')+'</button><div class="card"><div class="top"><div><h2>'+e(l.name)+'</h2>'+(l.email?'<a href="mailto:'+e(l.email)+'">'+e(l.email)+'</a>':'<span style="color:var(--grey)">Keine E-Mail</span>')+(l.telefon?' · <a href="tel:'+e(l.telefon.replace(/[^\d+]/g,''))+'">'+e(l.telefon)+'</a>':'')+'</div><select id="st" aria-label="Status">'+A.STATUS.map(function(s){return '<option value="'+s[0]+'"'+(s[0]===l.status?' selected':'')+'>'+e(s[1])+'</option>';}).join('')+'</select></div>'+
   '<dl class="facts">'+facts.map(function(f){return '<div><dt>'+e(f[0])+'</dt><dd>'+e(f[1])+'</dd></div>';}).join('')+'</dl><h3>Nachricht</h3><p class="msg">'+e(l.nachricht||'Keine Nachricht')+'</p>'+
   '<section class="sec"><h3>Kostenschätzung '+e(l.quote.nr)+'</h3><table class="items" id="items"><thead><tr><th>Position</th><th>Menge</th><th>Einheit</th><th>Einzelpreis €</th><th class="s">Gesamt</th><th></th></tr></thead><tbody>'+l.quote.items.map(itemRow).join('')+'</tbody></table><button class="btn" id="add">Position hinzufügen</button><div class="sum" id="sum"></div><label><span class="lab">Hinweis im PDF</span><textarea id="qnote" rows="2">'+e(l.quote.note)+'</textarea></label>'+
   '<div class="acts"><button class="btn p" id="send">'+(l.mails.some(function(m){return m.type==='quote'&&m.ok;})?'Speichern und erneut senden':'Speichern und senden')+'</button><button class="btn" id="save">Speichern</button><button class="btn" id="pdf">PDF ansehen</button></div></section>'+
@@ -205,6 +210,25 @@ function drawLog(l){
 function show(t,html){ $('#dlg-t').textContent=t; var f=$('#dlg-f'); f.removeAttribute('src'); f.setAttribute('sandbox','allow-popups allow-popups-to-escape-sandbox'); f.srcdoc=html.replace('<head>','<head><base target="_blank">'); $('#dlg').showModal(); }
 function openPdf(l){ var s=A.quotePdf(l,S,C.demo?C.base:''), b=new Uint8Array(s.length); for(var i=0;i<s.length;i++) b[i]=s.charCodeAt(i); var u=URL.createObjectURL(new Blob([b],{type:'application/pdf'})); var a=document.createElement('a'); a.href=u; a.target='_blank'; a.rel='noopener'; a.click(); setTimeout(function(){URL.revokeObjectURL(u);},60000); }
 $('#dlg-x').onclick=function(){ $('#dlg').close(); };
+$('#dlgNew-x').onclick=function(){ $('#dlgNew').close(); };
+function newLead(){
+  var o=function(m){ return Object.keys(m).map(function(k){ return '<option value="'+k+'">'+e(m[k].label||m[k])+'</option>'; }).join(''); };
+  var f=$('#fNew'); f.innerHTML='<div class="form">'+
+   '<label class="full"><span>Name *</span><input name="name" required autocomplete="off"></label>'+
+   '<label><span>Telefon</span><input name="telefon" type="tel" autocomplete="off"></label><label><span>E-Mail</span><input name="email" type="email" autocomplete="off"></label>'+
+   '<label><span>Woher kam die Anfrage?</span><select name="quelle">'+o(A.QUELLE)+'</select></label><label><span>Leistung *</span><select name="leistung">'+o(S.prices)+'</select></label>'+
+   '<label><span>Objekt *</span><select name="objekt">'+o(A.OBJEKT)+'</select></label><label><span>Fläche in m² *</span><input name="flaeche" inputmode="decimal"></label>'+
+   '<label><span>Gewünschter Start *</span><select name="zeitraum">'+o(A.ZEITRAUM)+'</select></label><label><span>PLZ und Ort *</span><input name="ort"></label>'+
+   '<label class="full"><span>Notiz / Wunsch des Kunden</span><textarea name="nachricht" rows="3"></textarea></label>'+
+   '<label class="chk full"><input type="checkbox" name="informieren" disabled><b style="font-weight:600">Kunden per E-Mail informieren<small style="display:block;font-weight:400">Bestätigung und automatische Kostenschätzung, wie bei Anfragen über die Website. Nur mit E-Mail-Adresse.</small></b></label></div>'+
+   '<p class="err" id="nErr" role="alert" hidden></p><div class="acts"><button class="btn p" id="nGo">Anfrage anlegen</button></div>';
+  var g=function(n){ return f.elements[n]; };
+  g('quelle').value='telefon'; g('email').oninput=function(){ var ok=/\S+@\S+\.\S+/.test(this.value); g('informieren').disabled=!ok; if(!ok) g('informieren').checked=false; };
+  f.onsubmit=function(x){ x.preventDefault(); var d={}; ['name','telefon','email','quelle','leistung','objekt','flaeche','zeitraum','ort','nachricht'].forEach(function(k){ d[k]=g(k).value; }); d.informieren=g('informieren').checked;
+    $('#nErr').hidden=true; $('#nGo').disabled=true;
+    C.call('createLead',d,pw).then(function(r){ $('#dlgNew').close(); L.unshift(r.lead); cur=r.lead.id; query=''; vLeads(); scrollTo(0,0); toast('Anfrage angelegt: '+r.lead.name); },function(x){ $('#nErr').textContent=x.message; $('#nErr').hidden=false; }).then(function(){ $('#nGo').disabled=false; }); };
+  $('#dlgNew').showModal(); g('name').focus();
+}
 function seed(){
   var X=[['Max Mustermann','max@example.com','0151 0000001','entkernung','haus',140,'monate','76829 Landau','Altbau von 1965, zwei Etagen. Böden, Decken und Innenwände sollen raus.','neu'],['Erika Beispiel','erika@example.com','0151 0000002','entruempelung','wohnung',75,'asap','76870 Kandel','Wohnungsauflösung, dritter Stock ohne Aufzug.','termin'],['Musterbau GmbH','info@example.com','06341 000000','industriedemontage','gewerbe',620,'spaeter','76726 Germersheim','Alte Förderanlage in einer Lagerhalle demontieren.','angebot'],['Thomas Test','thomas@example.com','','abbruch','nebengebaeude',38,'monate','76877 Offenbach an der Queich','Doppelgarage abreißen, Zufahrt ist frei.','gewonnen']];
   X.reduce(function(p,x){ return p.then(function(){ return C.call('submit',{name:x[0],email:x[1],telefon:x[2],leistung:x[3],objekt:x[4],flaeche:x[5],zeitraum:x[6],ort:x[7],nachricht:x[8],einwilligung:true}); }).then(function(){ return C.call('state'); }).then(function(r){ var l=r.leads[r.leads.length-1]; if(x[9]==='neu') return; return C.call('sendQuote',{id:l.id}).then(function(){ return C.call('updateLead',{id:l.id,patch:{status:x[9]}}); }); }); },Promise.resolve()).then(function(){ return load(); }).then(render,function(x){ toast(x.message,true); });
@@ -258,7 +282,7 @@ function vSettings(){
 $$('#nav button').forEach(function(b){ b.onclick=function(){ if(!leave()) return; view=b.dataset.v; app.oninput=null; render(); }; });
 $('#refresh').onclick=function(){ if(leave()) load(this).then(render,quiet); };
 addEventListener('beforeunload',function(x){ if(dirty) x.preventDefault(); });
-setInterval(function(){ if(!S||dirty||dragging||view!=='leads'||document.hidden||$('#dlg').open) return; var a=document.activeElement; if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;
+setInterval(function(){ if(!S||dirty||dragging||view!=='leads'||document.hidden||$('#dlg').open||$('#dlgNew').open) return; var a=document.activeElement; if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;
   C.call('state',{},pw).then(function(r){ if(dirty) return; var n=r.leads.sort(function(a,b){return b.ts-a.ts;}); if(JSON.stringify(n)===JSON.stringify(L)) return; L=n; S=r.settings; if(cur&&!lead(cur)) cur=null; vLeads(); },quiet); },C.demo?2000:60000);
 function login(msg){ app.innerHTML='<form class="card" id="login"><h2>Anmelden</h2><label style="display:block;margin:16px 0"><span class="lab">Passwort</span><input type="password" id="pw" autocomplete="current-password" required></label><p id="lm" role="alert" style="color:var(--red)">'+e(msg||'')+'</p><button class="btn p" id="lb">Anmelden</button></form>'; $('#login').onsubmit=function(x){ x.preventDefault(); pw=$('#pw').value; $('#lb').disabled=true; start(); }; }
 try{ cur=decodeURIComponent(location.hash.slice(1))||null; }catch(x){}
