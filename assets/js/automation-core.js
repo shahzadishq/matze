@@ -16,7 +16,7 @@ var BoeAuto = (function () {
       siteUrl: 'https://shahzadishq.github.io/matze/',
       company: {name:'Abbruch Böllinger',street:'Im Schlangengarten 40',city:'76877 Offenbach an der Queich',tel:'06348 9848744',mobil:'0176 65357084'},
       mail: {testMode:true,testEmail:'test@example.com',ownerEmail:'test@example.com'},
-      auto: {autoQuote:true,delayMin:2,spread:15,vat:19,validDays:30},
+      auto: {autoQuote:true,delayMin:2,spread:15,vat:19,validDays:30,followDays:3,followMail:false},
       booking: {url:'',times:'08:00, 10:00, 13:00, 15:00',days:10},
       prices: {
         demontage:{label:'Demontage',rate:45,disposal:12,min:900},
@@ -36,7 +36,9 @@ var BoeAuto = (function () {
         quote: {subject:'Ihre Kostenschätzung {{nummer}} – {{leistung}}',title:'Ihre Kostenschätzung ist da.',
           body:'Guten Tag **{{name}}**,\n\nwie angekündigt erhalten Sie im Anhang Ihre **Kostenschätzung als PDF**.\n\n> {{leistung}}, ca. {{flaeche}} m² in {{ort}}:\n> voraussichtlich **{{preis_von}} bis {{preis_bis}}** inkl. MwSt.\n\n*Die Schätzung beruht auf Ihren Angaben und ist unverbindlich. Den genauen Preis nennen wir Ihnen nach einer Besichtigung vor Ort.*\n\n{{termin_button}}\n\nUnabhängig davon meldet sich innerhalb von **24 Stunden** ein Ansprechpartner bei Ihnen und klärt die Details.\n\nMit freundlichen Grüßen\n**Markus & Joshua Böllinger**'},
         booking: {subject:'Ihr Termin am {{termin}}',title:'Ihr Termin ist eingetragen.',
-          body:'Guten Tag **{{name}}**,\n\nIhr Besichtigungstermin ist eingetragen:\n\n> **{{termin}} Uhr**\n> {{ort}}\n\n*Falls etwas dazwischenkommt, rufen Sie uns bitte kurz an:* **{{telefon}}**\n\nMit freundlichen Grüßen\n**Markus & Joshua Böllinger**'}
+          body:'Guten Tag **{{name}}**,\n\nIhr Besichtigungstermin ist eingetragen:\n\n> **{{termin}} Uhr**\n> {{ort}}\n\n*Falls etwas dazwischenkommt, rufen Sie uns bitte kurz an:* **{{telefon}}**\n\nMit freundlichen Grüßen\n**Markus & Joshua Böllinger**'},
+        followup: {subject:'Ihre Kostenschätzung {{nummer}}: Haben Sie noch Fragen?',title:'Haben Sie noch Fragen?',
+          body:'Guten Tag **{{name}}**,\n\nvor ein paar Tagen haben wir Ihnen die Kostenschätzung **{{nummer}}** für {{leistung}} in {{ort}} geschickt:\n\n> voraussichtlich **{{preis_von}} bis {{preis_bis}}** inkl. MwSt.\n\nHaben Sie noch Fragen, oder sollen wir uns das Objekt vor Ort ansehen? Die Besichtigung ist *unverbindlich*.\n\n{{termin_button}}\n\nOder rufen Sie uns einfach an: **{{telefon}}**\n\nMit freundlichen Grüßen\n**Markus & Joshua Böllinger**'}
       }
     };
   }
@@ -127,7 +129,7 @@ var BoeAuto = (function () {
     var t = s.templates[type];
     return {subject:line(fill(t.subject, lead, s), 200),title:line(fill(t.title, lead, s), 200),text:fill(t.body, lead, s)};
   }
-  var EYEBROW = {thanks:'Anfrage eingegangen',quote:'Kostenschätzung',booking:'Termin gebucht'};
+  var EYEBROW = {thanks:'Anfrage eingegangen',quote:'Kostenschätzung',booking:'Termin gebucht',followup:'Ihre Kostenschätzung'};
   var FONT = 'font-family:Arial,Helvetica,sans-serif;', TAB = '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"';
   function button(url, label, dark) { return '<a href="' + esc(url) + '" style="display:inline-block;margin:0 10px 10px 0;padding:15px 30px;background:' + (dark ? '#16181a' : '#fdb301') + ';border-radius:999px;' + FONT + 'font-size:16px;line-height:20px;font-weight:bold;color:' + (dark ? '#ffffff' : '#16181a') + ';text-decoration:none">' + esc(label) + '</a>'; }
   /* Eigene Links mit fester Farbe: Gmail und Apple Mail färben erkannte Telefonnummern und Adressen sonst blau */
@@ -307,9 +309,11 @@ var BoeAuto = (function () {
       var l = labels(lead, s), txt = title + '\n\nName: ' + lead.name + '\nE-Mail: ' + lead.email + '\nTelefon: ' + (lead.telefon || 'nicht angegeben') + '\nLeistung: ' + l.leistung + '\nObjekt: ' + l.objekt + '\nFläche: ' + num(lead.flaeche, 0) + ' m²\nZeitraum: ' + l.zeitraum + '\nOrt: ' + lead.ort + (lead.termin ? '\nTermin: ' + dateDe(lead.termin) : '') + '\n\n' + lead.nachricht;
       try { await a.sendMail({to:s.mail.ownerEmail,subject:line(title + ': ' + lead.name + ', ' + l.leistung, 200),text:txt,html:function (logo) { return adminHtml(lead, s, kind, logo, a.stamp(), a.baseUrl); },replyTo:lead.email,name:s.company.name}); } catch (e) {}
     }
+    function hist(lead, t) { lead.log = (lead.log || []).concat([{at:a.stamp(),t:String(t).slice(0, 200)}]).slice(-60); }
+    function stName(k) { return STATUS.filter(function (x) { return x[0] === k; })[0][1]; }
     async function sendQuote(lead, s) {
       var ok = await mail('quote', lead, s, true);
-      if (ok) { lead.quoteDue = 0; lead.tries = 0; if (lead.status === 'neu') lead.status = 'angebot'; }
+      if (ok) { lead.quoteDue = 0; lead.tries = 0; if (lead.status === 'neu') { lead.status = 'angebot'; hist(lead, 'Status: Angebot gesendet'); } lead.quoteSent = a.now(); lead.followDue = s.auto.followMail && lead.email ? a.now() + Math.max(1, s.auto.followDays) * 86400000 : 0; }
       else { lead.tries = (lead.tries || 0) + 1; lead.quoteDue = lead.tries < 3 ? a.now() + 600000 : 0; }
       a.saveLead(lead); return ok;
     }
@@ -339,6 +343,7 @@ var BoeAuto = (function () {
         lead.id = 'A' + s.counter + '-' + a.token().slice(0, 6); lead.token = a.token(); lead.ts = now; lead.created = st; lead.status = 'neu'; lead.notes = ''; lead.termin = ''; lead.mails = [];
         lead.quote = {nr:'KS-' + date.slice(0, 4) + '-' + ('000' + s.counter).slice(-4),date:date,valid:addDays(date, s.auto.validDays),vat:s.auto.vat,spread:s.auto.spread,items:makeItems(lead, s),note:''};
         lead.quoteDue = s.auto.autoQuote ? now + (a.delayMs || s.auto.delayMin * 60000) : 0;
+        hist(lead, 'Anfrage über das Website-Formular');
         a.saveLead(lead);
         await mail('thanks', lead, s); a.saveLead(lead);
         await notify(lead, s, 'Neue Anfrage', 'new');
@@ -349,7 +354,8 @@ var BoeAuto = (function () {
       book: async function (d) {
         var l = pub(d), s = S(), want = String(d.slot);
         if (!slots(s).some(function (x) { return x.times.some(function (t) { return x.day + ' ' + t === want; }); })) throw new Error('Dieser Termin ist leider schon vergeben. Bitte wählen Sie einen anderen.');
-        l.termin = want; if (l.status === 'neu' || l.status === 'angebot') l.status = 'termin';
+        l.termin = want; l.followDue = 0; if (l.status === 'neu' || l.status === 'angebot') l.status = 'termin';
+        hist(l, 'Termin vom Kunden gebucht: ' + dateDe(want) + ' Uhr');
         a.saveLead(l); await mail('booking', l, s); a.saveLead(l); await notify(l, s, 'Termin gebucht', 'booking');
         return {ok:true,termin:want};
       }
@@ -359,9 +365,9 @@ var BoeAuto = (function () {
       saveSettings: function (d) { var cur = S(), n = merge(cur, d.settings); n.counter = cur.counter; if (!isMail(n.mail.ownerEmail) || !isMail(n.mail.testEmail)) throw new Error('Bitte gültige E-Mail-Adressen eintragen.'); if (n.booking.url && !/^https:\/\//.test(n.booking.url)) throw new Error('Der Termin-Link muss mit https:// beginnen.'); a.saveSettings(n); return {settings:n}; },
       updateLead: function (d) {
         var l = get(String(d.id)), p = d.patch || {};
-        if (STATUS.some(function (x) { return x[0] === p.status; })) l.status = p.status;
-        if (typeof p.notes === 'string') l.notes = clean(p.notes, 3000);
-        if (p.quote) l.quote = cleanQuote(p.quote, l.quote);
+        if (STATUS.some(function (x) { return x[0] === p.status; }) && p.status !== l.status) { hist(l, 'Status: ' + stName(l.status) + ' → ' + stName(p.status)); l.status = p.status; }
+        if (typeof p.notes === 'string' && clean(p.notes, 3000) !== l.notes) { l.notes = clean(p.notes, 3000); hist(l, 'Interne Notiz geändert'); }
+        if (p.quote) { var nq = cleanQuote(p.quote, l.quote); if (JSON.stringify(nq) !== JSON.stringify(l.quote)) { l.quote = nq; hist(l, 'Kostenschätzung bearbeitet: ' + eur(totals(nq).gross, 0) + ' brutto'); } }
         a.saveLead(l); return {lead:l};
       },
       /* Anfrage von Hand anlegen (Telefon, WhatsApp …). Kunden-E-Mails nur auf Wunsch */
@@ -376,13 +382,26 @@ var BoeAuto = (function () {
         if (!(lead.flaeche > 0 && lead.flaeche <= 1000000) || lead.ort.length < 3) throw new Error('Bitte Fläche und Ort prüfen.');
         s.counter++; a.saveSettings(s);
         var now = a.now(), st = a.stamp(), date = st.slice(0, 10), tell = d.informieren === true && !!lead.email;
-        lead.id = 'A' + s.counter + '-' + a.token().slice(0, 6); lead.token = a.token(); lead.ts = now; lead.created = st; lead.status = 'neu'; lead.notes = ''; lead.termin = ''; lead.mails = []; lead.manual = true;
+        lead.id = 'A' + s.counter + '-' + a.token().slice(0, 6); lead.token = a.token(); lead.ts = now; lead.created = st; lead.status = 'neu'; lead.notes = ''; lead.termin = ''; lead.mails = []; lead.manual = true; hist(lead, 'Von Hand angelegt, Quelle: ' + ({telefon:'Telefon',whatsapp:'WhatsApp',email:'E-Mail',persoenlich:'Persönlich',empfehlung:'Empfehlung',sonstiges:'Sonstiges'})[lead.quelle]);
         lead.quote = {nr:'KS-' + date.slice(0, 4) + '-' + ('000' + s.counter).slice(-4),date:date,valid:addDays(date, s.auto.validDays),vat:s.auto.vat,spread:s.auto.spread,items:makeItems(lead, s),note:''};
         lead.quoteDue = tell && s.auto.autoQuote ? now + (a.delayMs || s.auto.delayMin * 60000) : 0;
         a.saveLead(lead);
         if (tell) { await mail('thanks', lead, s); a.saveLead(lead); }
         if (lead.quoteDue) a.schedule(lead.quoteDue - now);
         return {lead:lead};
+      },
+      /* Termin von Hand setzen, ändern oder entfernen */
+      setTermin: async function (d) {
+        var l = get(String(d.id)), s = S(), t = String(d.termin || '').replace('T', ' ').slice(0, 16), old = l.termin;
+        if (t && !/^\d{4}-\d\d-\d\d \d\d:\d\d$/.test(t)) throw new Error('Bitte Datum und Uhrzeit wählen.');
+        if (t === old) return {lead:l};
+        if (t && !d.force) { var hit = a.leads().filter(function (x) { return x.id !== l.id && x.termin === t && x.status !== 'verloren'; })[0]; if (hit) throw new Error('KONFLIKT:Um diese Zeit ist schon ' + hit.name + ' eingetragen.'); }
+        l.termin = t;
+        if (t) { l.followDue = 0; if (l.status === 'neu' || l.status === 'angebot') l.status = 'termin'; hist(l, (old ? 'Termin geändert: ' : 'Termin eingetragen: ') + dateDe(t) + ' Uhr'); }
+        else { if (l.status === 'termin') l.status = l.mails.some(function (m) { return m.type === 'quote' && m.ok; }) ? 'angebot' : 'neu'; hist(l, 'Termin entfernt (war ' + dateDe(old) + ' Uhr)'); }
+        a.saveLead(l);
+        if (t && d.notify === true && l.email) { await mail('booking', l, s); a.saveLead(l); }
+        return {lead:l};
       },
       sendQuote: async function (d) { var l = get(String(d.id)); if (!l.email) throw new Error('Für diese Anfrage ist keine E-Mail-Adresse eingetragen.'); if (!l.quote.items.length) throw new Error('Das Angebot hat keine Positionen.'); if (!await sendQuote(l, S())) throw new Error('Versand fehlgeschlagen: ' + l.mails[l.mails.length - 1].error); return {lead:l}; },
       deleteLead: function (d) { a.deleteLead(get(String(d.id)).id); return {ok:true}; }
@@ -398,7 +417,9 @@ var BoeAuto = (function () {
       tick: async function () {
         var s = S(), now = a.now(), due = a.leads().filter(function (l) { return l.quoteDue && l.quoteDue <= now; });
         for (var i = 0; i < due.length; i++) await sendQuote(due[i], s);
-        var nx = a.leads().filter(function (l) { return l.quoteDue; }).map(function (l) { return l.quoteDue; });
+        var fu = a.leads().filter(function (l) { return l.followDue && l.followDue <= now; });
+        for (i = 0; i < fu.length; i++) { var f = fu[i]; f.followDue = 0; if (f.status === 'angebot' && s.auto.followMail && f.email) { if (await mail('followup', f, s)) hist(f, 'Automatische Nachfrage gesendet'); } a.saveLead(f); }
+        var nx = []; a.leads().forEach(function (l) { if (l.quoteDue) nx.push(l.quoteDue); if (l.followDue) nx.push(l.followDue); });
         return nx.length ? Math.max(1000, Math.min.apply(null, nx) - a.now()) : 0;
       }
     };

@@ -76,6 +76,9 @@ dialog{border:0;border-radius:12px;padding:0;width:min(760px,94vw)}dialog::backd
 .kmove{display:block;width:calc(100% - 24px);margin:0 12px 12px;padding:5px 8px;font-size:.85rem;border-color:var(--line);color:var(--grey)}
 .single{grid-template-columns:1fr}
 #dlgNew{width:min(680px,94vw)}#dlgNew form{padding:0 20px 20px}#dlgNew .form{grid-template-columns:1fr 1fr;gap:14px}#dlgNew .full{grid-column:1/-1}#dlgNew .err{color:var(--red);font-weight:600;margin:12px 0 0}
+.tag.late{background:#fde7e4;color:#b3261e}.kcard.late{border-color:#e9a39b;box-shadow:inset 4px 0 0 #b3261e}
+.alert{background:#fde7e4;color:#8c1d16;border-radius:8px;padding:10px 14px;margin:14px 0 0;font-weight:600}
+.log li.ev span{color:var(--ink)}.log li.ev small{display:inline;margin-left:6px}
 .tag.src{background:#e8f1ea;color:#1f6b3a}.single .back{display:inline-flex;margin-bottom:12px}
 @media(max-width:860px){
  #dlgNew .form{grid-template-columns:1fr}
@@ -100,16 +103,16 @@ dialog{border:0;border-radius:12px;padding:0;width:min(760px,94vw)}dialog::backd
 <dialog id="dlgNew" aria-labelledby="dlgNew-t"><div class="h"><h3 id="dlgNew-t">Neue Anfrage von Hand</h3><button class="btn" type="button" id="dlgNew-x">Schließen</button></div><form id="fNew" novalidate></form></dialog>
 <dialog id="dlg" aria-labelledby="dlg-t"><div class="h"><h3 id="dlg-t"></h3><button class="btn" id="dlg-x">Schließen</button></div><iframe id="dlg-f" title="Vorschau"></iframe></dialog>
 <div id="toast" role="status" hidden></div>
-<script src="assets/js/automation-config.js?v=202612181620"></script>
-<script src="assets/js/automation-core.js?v=202612181620"></script>
-<script src="assets/js/automation-client.js?v=202612181620"></script>
+<script src="assets/js/automation-config.js?v=202612181700"></script>
+<script src="assets/js/automation-core.js?v=202612181700"></script>
+<script src="assets/js/automation-client.js?v=202612181700"></script>
 <script>
 (function(){
 'use strict';
 var A=BoeAuto, C=BoeClient, e=A.esc, $=function(s,r){return (r||document).querySelector(s);}, $$=function(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s));};
 var S=null, L=[], view='leads', filter='alle', mode='board', dragging=false, query='', cur=null, dirty=false, tpl='thanks', pw='';
 try{ pw=sessionStorage.getItem('boe-pw')||''; mode=localStorage.getItem('boe-view')||'board'; }catch(x){}
-var app=$('#app'), LOGO='data:image/jpeg;base64,'+A.LOGO.b64, TPL={thanks:'1. Bestätigung',quote:'2. Kostenschätzung',booking:'3. Termin',admin:'Intern: Neue Anfrage',adminTermin:'Intern: Termin gebucht'};
+var app=$('#app'), LOGO='data:image/jpeg;base64,'+A.LOGO.b64, TPL={thanks:'1. Bestätigung',quote:'2. Kostenschätzung',booking:'3. Termin',followup:'4. Nachfrage',admin:'Intern: Neue Anfrage',adminTermin:'Intern: Termin gebucht'};
 var toastT; function toast(m,bad){ var t=$('#toast'); t.textContent=m; t.className=bad?'bad':''; t.hidden=false; clearTimeout(toastT); toastT=setTimeout(function(){t.hidden=true;},bad?7000:3000); }
 function call(a,d,btn){ if(btn) btn.disabled=true; return C.call(a,d,pw).then(function(r){ if(btn) btn.disabled=false; return r; },function(x){ if(btn) btn.disabled=false; toast(x.message,true); throw x; }); }
 function quiet(){}
@@ -127,19 +130,28 @@ function render(){ $('#nav').hidden=$('#refresh').hidden=false; $$('#nav button'
 /* ---- Anfragen ---- */
 function vLeads(){
   if(!L.length){ app.innerHTML='<div class="card empty"><h2>Noch keine Anfragen</h2><p>Sobald jemand das Formular auf der Website absendet, erscheint die Anfrage hier.</p><a class="btn p" href="design2.html#kontakt">Formular öffnen</a><button class="btn" id="newLead">+ Anfrage von Hand</button>'+(C.demo?'<button class="btn" id="seed">Beispielanfragen laden</button>':'')+'</div>'; $('#newLead').onclick=newLead; if(C.demo) $('#seed').onclick=seed; return; }
-  var head='<div class="lhead"><h1>Anfragen</h1><div class="tools">'+(cur?'':'<input type="search" class="search" id="q" placeholder="Suchen …" aria-label="Anfragen durchsuchen" value="'+e(query)+'">')+'<button class="btn p" id="newLead">+ Neue Anfrage</button><div class="seg" role="group" aria-label="Ansicht"><button data-m="board" aria-pressed="'+(mode==='board')+'">Board</button><button data-m="list" aria-pressed="'+(mode==='list')+'">Liste</button></div></div></div>'+kpis();
+  var head='<div class="lhead"><h1>Anfragen</h1><div class="tools">'+(cur?'':'<input type="search" class="search" id="q" placeholder="Suchen …" aria-label="Anfragen durchsuchen" value="'+e(query)+'">')+'<button class="btn" id="csv" title="Alle Anfragen als Excel-Datei (CSV)">Export</button><button class="btn p" id="newLead">+ Neue Anfrage</button><div class="seg" role="group" aria-label="Ansicht"><button data-m="board" aria-pressed="'+(mode==='board')+'">Board</button><button data-m="list" aria-pressed="'+(mode==='list')+'">Liste</button></div></div></div>'+kpis();
   if(mode==='board'&&!cur){ app.innerHTML=head+'<div class="board" id="board"></div>'; drawBoard(); }
   else if(mode==='board'){ app.innerHTML=head+'<div class="split open single" id="split"><div id="detail"></div></div>'; drawDetail(); }
   else { app.innerHTML=head+'<div class="chips" id="chips"></div><div class="split'+(cur?' open':'')+'" id="split"><div class="list" id="list"></div><div id="detail"></div></div>'; drawList(); drawDetail(); }
-  $('#newLead').onclick=newLead;
+  $('#newLead').onclick=newLead; $('#csv').onclick=csv;
   var q=$('#q'); if(q) q.oninput=function(){ query=q.value; if(mode==='board') drawBoard(); else drawList(); };
   $$('.seg button').forEach(function(b){ b.onclick=function(){ if(b.dataset.m===mode) return; if(cur&&!leave()) return; mode=b.dataset.m; try{ localStorage.setItem('boe-view',mode); }catch(x){} if(mode==='board') cur=null; vLeads(); }; });
+}
+function stampMs(st){ return st?new Date(st.replace(' ','T')).getTime():0; }
+function lastQuote(l){ var m=l.mails.filter(function(x){return x.type==='quote'&&x.ok;}).pop(); return l.quoteSent||(m?stampMs(m.at):0); }
+function lateDays(l){ if(l.status!=='angebot') return 0; var t=lastQuote(l); if(!t) return 0; var d=Math.floor((Date.now()-t)/86400000); return d>=(S.auto.followDays||3)?d:0; }
+function csv(){
+  var q=function(v){ v=String(v==null?'':v); return /[;"\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v; };
+  var H=['Nummer','Eingang','Status','Name','E-Mail','Telefon','Quelle','Leistung','Objekt','m²','Start','Ort','Termin','Schätzung von','Schätzung bis','Brutto','Nachricht','Notizen'];
+  var rows=L.map(function(l){ var b=A.labels(l,S), t=A.totals(l.quote); return [l.quote.nr,A.dateDe(l.created),stName(l.status),l.name,l.email,l.telefon,l.manual?(A.QUELLE[l.quelle]||'Von Hand'):'Website',b.leistung,b.objekt,l.flaeche,b.zeitraum,l.ort,l.termin?A.dateDe(l.termin):'',t.from,t.to,String(t.gross).replace('.',','),l.nachricht,l.notes].map(q).join(';'); });
+  var u=URL.createObjectURL(new Blob(['\ufeff'+[H.join(';')].concat(rows).join('\r\n')],{type:'text/csv;charset=utf-8'})), a=document.createElement('a'); a.href=u; a.download='anfragen-'+today()+'.csv'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){URL.revokeObjectURL(u);},5000); toast(L.length+' Anfragen exportiert');
 }
 function today(){ var d=new Date(); return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2); }
 function kpis(){
   var by=function(k){ return L.filter(function(l){return l.status===k;}); }, sum=function(a){ return a.reduce(function(x,l){ return x+A.totals(l.quote).gross; },0); };
   var open=by('angebot'), won=by('gewonnen'), t0=today(), next=L.filter(function(l){ return l.termin&&l.termin.slice(0,10)>=t0&&l.status!=='verloren'; }).sort(function(a,b){ return a.termin<b.termin?-1:1; });
-  var k=[['Neue Anfragen',by('neu').length,'warten auf Sie'],['Offene Angebote',A.eur(sum(open),0),open.length+' Angebot'+(open.length===1?'':'e')],['Nächster Termin',next.length?A.dateDe(next[0].termin).slice(0,6)+' '+next[0].termin.slice(11):'–',next.length?next[0].name:'keine Termine'],['Gewonnen',A.eur(sum(won),0),won.length+' Auftr'+(won.length===1?'ag':'äge')]];
+  var k=[['Neue Anfragen',by('neu').length,'warten auf Sie'],['Offene Angebote',A.eur(sum(open),0),open.length+' Angebot'+(open.length===1?'':'e')+(function(n){ return n?', '+n+' nachfassen':''; })(open.filter(lateDays).length)],['Nächster Termin',next.length?A.dateDe(next[0].termin).slice(0,6)+' '+next[0].termin.slice(11):'–',next.length?next[0].name:'keine Termine'],['Gewonnen',A.eur(sum(won),0),won.length+' Auftr'+(won.length===1?'ag':'äge')]];
   return '<div class="kpis">'+k.map(function(x){ return '<div class="kpi"><span>'+e(x[0])+'</span><b>'+e(x[1])+'</b><small>'+e(x[2])+'</small></div>'; }).join('')+'</div>';
 }
 function match(l){ var q=query.trim().toLowerCase(); if(!q) return true; var b=A.labels(l,S); return [l.name,l.ort,l.email,b.leistung,l.quote.nr].join(' ').toLowerCase().indexOf(q)>-1; }
@@ -149,8 +161,8 @@ function drawBoard(){
     var ls=L.filter(function(l){return l.status===st[0]&&match(l);}), tot=ls.reduce(function(x,l){ return x+A.totals(l.quote).gross; },0);
     return '<section class="col" data-s="'+st[0]+'" aria-label="'+e(st[1])+'"><h2><span class="st '+st[0]+'">'+e(st[1])+' ('+ls.length+')</span><small>'+(ls.length?A.eur(tot,0):'')+'</small></h2>'+(ls.length?ls.map(function(l){
       var t=A.totals(l.quote), b=A.labels(l,S);
-      return '<article class="kcard" draggable="true" data-id="'+e(l.id)+'"><button class="kopen"><b>'+e(l.name)+'</b><span>'+e(b.leistung)+', '+A.num(l.flaeche,0)+'&nbsp;m²</span><span>'+e(l.ort)+'</span><span class="pr">'+A.eur(t.from,0)+' – '+A.eur(t.to,0)+'</span>'+
-        (l.manual?'<span class="tag src">'+e(A.QUELLE[l.quelle]||'Von Hand')+'</span> ':'')+(l.termin?'<span class="tag">Termin '+A.dateDe(l.termin)+'</span>':'')+(l.quoteDue?'<span class="tag auto">Angebot wird gesendet</span>':'')+'</button>'+
+      var ld=lateDays(l); return '<article class="kcard'+(ld?' late':'')+'" draggable="true" data-id="'+e(l.id)+'"><button class="kopen"><b>'+e(l.name)+'</b><span>'+e(b.leistung)+', '+A.num(l.flaeche,0)+'&nbsp;m²</span><span>'+e(l.ort)+'</span><span class="pr">'+A.eur(t.from,0)+' – '+A.eur(t.to,0)+'</span>'+
+        (ld?'<span class="tag late">Nachfassen: seit '+ld+' Tagen</span> ':'')+(l.manual?'<span class="tag src">'+e(A.QUELLE[l.quelle]||'Von Hand')+'</span> ':'')+(l.termin?'<span class="tag">Termin '+A.dateDe(l.termin)+'</span>':'')+(l.quoteDue?'<span class="tag auto">Angebot wird gesendet</span>':'')+'</button>'+
         '<select class="kmove" aria-label="Status von '+e(l.name)+' ändern">'+A.STATUS.map(function(x){ return '<option value="'+x[0]+'"'+(x[0]===l.status?' selected':'')+'>'+(x[0]===l.status?'Verschieben nach …':e(x[1]))+'</option>'; }).join('')+'</select></article>';
     }).join(''):'<div class="empty">'+(query.trim()?'Keine Treffer':'Hierher ziehen')+'</div>')+'</section>';
   }).join('');
@@ -184,14 +196,19 @@ function drawDetail(){
   if(!l){ d.innerHTML='<div class="card empty">Wählen Sie links eine Anfrage aus.</div>'; return; }
   var b=A.labels(l,S), facts=[['Leistung',b.leistung],['Objekt',b.objekt],['Fläche',A.num(l.flaeche,0)+' m²'],['Gewünschter Start',b.zeitraum],['Ort',l.ort],['Eingang',A.dateDe(l.created)+' Uhr']]; if(l.termin) facts.push(['Besichtigung',A.dateDe(l.termin)+' Uhr']); if(l.manual) facts.push(['Quelle',(A.QUELLE[l.quelle]||'Von Hand')+', von Hand angelegt']);
   d.innerHTML='<button class="btn back" id="back">'+(mode==='board'?'Zurück zum Board':'Zurück zur Liste')+'</button><div class="card"><div class="top"><div><h2>'+e(l.name)+'</h2>'+(l.email?'<a href="mailto:'+e(l.email)+'">'+e(l.email)+'</a>':'<span style="color:var(--grey)">Keine E-Mail</span>')+(l.telefon?' · <a href="tel:'+e(l.telefon.replace(/[^\d+]/g,''))+'">'+e(l.telefon)+'</a>':'')+'</div><select id="st" aria-label="Status">'+A.STATUS.map(function(s){return '<option value="'+s[0]+'"'+(s[0]===l.status?' selected':'')+'>'+e(s[1])+'</option>';}).join('')+'</select></div>'+
-  '<dl class="facts">'+facts.map(function(f){return '<div><dt>'+e(f[0])+'</dt><dd>'+e(f[1])+'</dd></div>';}).join('')+'</dl><h3>Nachricht</h3><p class="msg">'+e(l.nachricht||'Keine Nachricht')+'</p>'+
+  (lateDays(l)?'<p class="alert">Seit '+lateDays(l)+' Tagen keine Antwort auf die Kostenschätzung. Zeit zum Nachfassen.</p>':'')+'<dl class="facts">'+facts.map(function(f){return '<div><dt>'+e(f[0])+'</dt><dd>'+e(f[1])+'</dd></div>';}).join('')+'</dl><h3>Nachricht</h3><p class="msg">'+e(l.nachricht||'Keine Nachricht')+'</p>'+
   '<section class="sec"><h3>Kostenschätzung '+e(l.quote.nr)+'</h3><table class="items" id="items"><thead><tr><th>Position</th><th>Menge</th><th>Einheit</th><th>Einzelpreis €</th><th class="s">Gesamt</th><th></th></tr></thead><tbody>'+l.quote.items.map(itemRow).join('')+'</tbody></table><button class="btn" id="add">Position hinzufügen</button><div class="sum" id="sum"></div><label><span class="lab">Hinweis im PDF</span><textarea id="qnote" rows="2">'+e(l.quote.note)+'</textarea></label>'+
   '<div class="acts"><button class="btn p" id="send">'+(l.mails.some(function(m){return m.type==='quote'&&m.ok;})?'Speichern und erneut senden':'Speichern und senden')+'</button><button class="btn" id="save">Speichern</button><button class="btn" id="pdf">PDF ansehen</button></div></section>'+
+  '<section class="sec" id="terminBox"><h3>Besichtigungstermin</h3><div class="acts" style="margin-top:0"><input type="datetime-local" id="tDate" step="900" aria-label="Datum und Uhrzeit" style="width:auto" value="'+(l.termin?l.termin.replace(' ','T'):'')+'"><button class="btn p" id="tSave">'+(l.termin?'Termin ändern':'Termin eintragen')+'</button>'+(l.termin?'<button class="btn x" id="tDel">Termin entfernen</button>':'')+'</div><label class="chk" style="margin-top:10px"><input type="checkbox" id="tMail"'+(l.email?'':' disabled')+'><span>Kunden per E-Mail informieren'+(l.email?'':' (keine E-Mail-Adresse)')+'</span></label></section>'+
   '<section class="sec"><label><span class="lab">Interne Notizen</span><textarea id="notes" rows="3">'+e(l.notes)+'</textarea></label></section>'+
-  '<section class="sec"><h3>Gesendete E-Mails</h3><ul class="log" id="log"></ul></section><div class="acts" style="justify-content:flex-end"><button class="btn x" id="del">Anfrage löschen</button></div></div>';
+  '<section class="sec"><h3>Verlauf</h3><ul class="log" id="log"></ul></section><div class="acts" style="justify-content:flex-end"><button class="btn x" id="del">Anfrage löschen</button></div></div>';
   function sum(){ var q=readQuote(l), t=A.totals(q); $$('#items tbody tr').forEach(function(r){ var one=A.cleanQuote({items:[{text:'x',qty:$('.q',r).value,price:$('.pr',r).value}]},l.quote).items[0]; $('.s',r).textContent=A.eur(one.qty*one.price); }); $('#sum').innerHTML='<span>Netto '+A.eur(t.net)+', brutto '+A.eur(t.gross)+'</span><b>'+A.eur(t.from,0)+' bis '+A.eur(t.to,0)+'</b>'; }
   sum(); drawLog(l);
-  d.oninput=function(x){ if(x.target.id!=='st'){ dirty=true; sum(); } };
+  function termin(v,force,btn){ var nt=$('#tMail').checked, n0=l.mails.length; return call('setTermin',{id:l.id,termin:v,notify:nt,force:!!force},btn).then(function(r){ put(r.lead); drawList(); drawDetail(); var kp=$('.kpis'); if(kp) kp.outerHTML=kpis(); toast(v?'Termin gespeichert'+(r.lead.mails.length>n0?', Kunde informiert':''):'Termin entfernt'); },function(x){
+    var m=String(x.message); if(m.indexOf('KONFLIKT:')===0&&confirm(m.slice(9)+' Trotzdem eintragen?')) return termin(v,true,btn); }); }
+  $('#tSave').onclick=function(){ var v=$('#tDate').value; if(!v){ toast('Bitte Datum und Uhrzeit wählen',true); return; } termin(v,false,this); };
+  if($('#tDel')) $('#tDel').onclick=function(){ if(confirm('Termin wirklich entfernen?')) termin('',false,this); };
+  d.oninput=function(x){ if(x.target.id!=='st'&&!x.target.closest('#terminBox')){ dirty=true; sum(); } };
   $('#back').onclick=function(){ if(!leave()) return; cur=null; if(mode==='board'){ vLeads(); return; } $('#split').classList.remove('open'); drawList(); drawDetail(); };
   $('#add').onclick=function(){ $('#items tbody').insertAdjacentHTML('beforeend',itemRow({text:'',qty:1,unit:'pausch.',price:0})); dirty=true; sum(); $('#items tbody tr:last-child .t').focus(); };
   $('#items').onclick=function(x){ var k=x.target.closest('.del'); if(k){ k.closest('tr').remove(); dirty=true; sum(); } };
@@ -204,7 +221,11 @@ function drawDetail(){
 }
 function drawLog(l){
   var u=$('#log'); if(!u) return;
-  u.innerHTML=(l.quoteDue?'<li><span>Kostenschätzung wird automatisch gesendet<small>'+(C.demo?'In wenigen Sekunden (Demo)':'In den nächsten Minuten')+'</small></span></li>':'')+l.mails.map(function(m,i){ return '<li><span class="'+(m.ok?'':'bad')+'">'+e(m.subject)+'<small>'+(m.ok?(C.demo?'Demo, nicht versendet, ':'')+'an '+e(m.to)+', '+A.dateDe(m.at)+' Uhr':'Fehler: '+e(m.error))+'</small></span><button class="btn" data-i="'+i+'">Ansehen</button></li>'; }).reverse().join('');
+  var ev=(l.log||[]).map(function(x){ return {at:x.at,h:'<li class="ev"><span>'+e(x.t)+'<small>'+A.dateDe(x.at)+' Uhr</small></span></li>'}; });
+  l.mails.forEach(function(m,i){ ev.push({at:m.at,h:'<li><span class="'+(m.ok?'':'bad')+'">E-Mail: '+e(m.subject)+'<small>'+(m.ok?(C.demo?'Demo, nicht versendet, ':'')+'an '+e(m.to)+', '+A.dateDe(m.at)+' Uhr':'Fehler: '+e(m.error))+'</small></span><button class="btn" data-i="'+i+'">Ansehen</button></li>'}); });
+  ev.reverse(); ev.sort(function(a,b){ return a.at<b.at?1:a.at>b.at?-1:0; });
+  var plan=(l.quoteDue?'<li><span>Kostenschätzung wird automatisch gesendet<small>'+(C.demo?'In wenigen Sekunden (Demo)':'In den nächsten Minuten')+'</small></span></li>':'')+(l.followDue&&l.status==='angebot'?'<li><span>Automatische Nachfrage geplant<small>'+new Date(l.followDue).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'})+' Uhr</small></span></li>':'');
+  u.innerHTML=plan+ev.map(function(x){return x.h;}).join('')+(l.log&&l.log.length?'':'<li class="ev"><span>Anfrage eingegangen<small>'+A.dateDe(l.created)+' Uhr</small></span></li>');
   $$('button',u).forEach(function(b){ b.onclick=function(){ var m=l.mails[+b.dataset.i]; show(m.subject,A.mailHtml(m.text,S,A.meetingUrl(l,S,C.demo?C.base:''),LOGO,m)); }; });
 }
 function show(t,html){ $('#dlg-t').textContent=t; var f=$('#dlg-f'); f.removeAttribute('src'); f.setAttribute('sandbox','allow-popups allow-popups-to-escape-sandbox'); f.srcdoc=html.replace('<head>','<head><base target="_blank">'); $('#dlg').showModal(); }
@@ -273,7 +294,7 @@ function vMails(){
 }
 function vSettings(){
   app.innerHTML='<div class="card"><h2>Einstellungen</h2><section class="sec"><h3>E-Mail</h3><div class="form">'+chk('mail.testMode','Testmodus','Alle Kunden-E-Mails gehen an die Test-Adresse.')+fld('mail.testEmail','Test-Adresse')+fld('mail.ownerEmail','Benachrichtigungen an','Antworten der Kunden kommen ebenfalls hier an.')+'</div></section>'+
-  '<section class="sec"><h3>Automatik</h3><div class="form">'+chk('auto.autoQuote','Kostenschätzung automatisch senden','Aus: Sie prüfen und senden jede Schätzung selbst.')+fld('auto.delayMin','Wartezeit bis zum Versand (Minuten)')+'</div></section>'+
+  '<section class="sec"><h3>Automatik</h3><div class="form">'+chk('auto.autoQuote','Kostenschätzung automatisch senden','Aus: Sie prüfen und senden jede Schätzung selbst.')+fld('auto.delayMin','Wartezeit bis zum Versand (Minuten)')+fld('auto.followDays','Nachfassen nach (Tagen)','Danach wird ein offenes Angebot im Board rot markiert.')+chk('auto.followMail','Automatische Nachfrage per E-Mail','Geht einmal an Kunden, die nicht auf die Kostenschätzung reagiert haben. Text unter E-Mail-Texte > 4. Nachfrage.')+'</div></section>'+
   '<section class="sec"><h3>Termine</h3><div class="form">'+fld('booking.url','Eigener Termin-Link','Leer lassen für die eingebaute Terminseite, oder z. B. einen Calendly-Link eintragen.',{ph:'https://'})+fld('booking.times','Uhrzeiten (Montag bis Freitag)','Mit Komma trennen, Format 08:00')+fld('booking.days','Buchbare Werktage im Voraus')+fld('siteUrl','Adresse der Website','Ordner, in dem termin.html liegt, mit / am Ende.')+'</div></section>'+
   '<section class="sec"><h3>Firma</h3><div class="form">'+fld('company.name','Name')+fld('company.street','Straße')+fld('company.city','PLZ und Ort')+fld('company.tel','Telefon')+fld('company.mobil','Mobil')+'</div></section>'+OK+'</div>'; saver();
 }

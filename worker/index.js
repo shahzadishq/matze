@@ -3,7 +3,7 @@ import { DurableObject } from 'cloudflare:workers';
 import '../assets/js/automation-core.js';
 
 const A = globalThis.BoeAuto;
-const ADMIN = new Set(['state', 'saveSettings', 'updateLead', 'sendQuote', 'deleteLead', 'createLead']);
+const ADMIN = new Set(['state', 'saveSettings', 'updateLead', 'sendQuote', 'deleteLead', 'createLead', 'setTermin']);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export default {
@@ -100,7 +100,7 @@ export class Crm extends DurableObject {
   }
 
   async wake() {
-    const due = this.sql.exec('SELECT json FROM leads').toArray().map((r) => JSON.parse(r.json).quoteDue).filter(Boolean);
+    const due = this.sql.exec('SELECT json FROM leads').toArray().flatMap((r) => { const l = JSON.parse(r.json); return [l.quoteDue, l.followDue]; }).filter(Boolean);
     if (due.length) await this.ctx.storage.setAlarm(Math.max(Date.now() + 1000, Math.min(...due)));
     else await this.ctx.storage.deleteAlarm();
   }
